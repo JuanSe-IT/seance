@@ -32,12 +32,13 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
   - `teardown.ts` and the tag check (Property 3)
   - _Requirements: FR-5.2, FR-6.3, FR-7_
 
-- [ ] 6. Record cap in the legacy store
+- [x] 6. Record cap in the legacy store
   - Add `maxRecords` to `InMemoryStore` (constructor option; `SEANCE_MAX_RECORDS`, default 1000) with eviction of the oldest created record; seed records are never evicted
   - Keep insertion order explicit (do not rely on incidental `Map` behavior after status updates)
   - Example tests: cap reached, seed survives, evicted record no longer found
   - Property 8 (fast-check) in `store.pbt.test.ts`
   - Done before the public stack, so the public URL never runs with an unbounded store
+  - In the same change: the store returns copies; repeated form or query fields are coerced at the HTTP boundary (a repeated field behaves like a missing one, never a 500; property test through HTTP); `trust proxy` = 1 when `SEANCE_TRUST_PROXY=1` (test with a forged `X-Forwarded-For`); 403 without the origin secret when `SEANCE_ORIGIN_SECRET` is set; `nosniff`, `no-referrer`, no `X-Powered-By`
   - _Requirements: FR-8.1, FR-4.5_
 
 - [ ] 7. Public stack

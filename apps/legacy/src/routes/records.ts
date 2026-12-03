@@ -7,10 +7,15 @@
 
 import { Router } from 'express';
 import { store } from '../store/store.js';
+import type { CivilRecord } from '../store/store.js';
 import { isStoreError } from '../store/errors.js';
 import { BIRTHPLACE_CODES } from '../store/seed-data.js';
 import { validateCreateInput, validateSearchInput } from '../validation/validators.js';
 import { renderPage } from './render-page.js';
+import { fields } from '../http/form-fields.js';
+
+const CREATE_FIELDS = ['documentNumber', 'fullName', 'birthDate', 'birthplace', 'status'] as const;
+const SEARCH_FIELDS = ['documentNumber', 'nameSubstring'] as const;
 
 export const recordsRouter = Router();
 
@@ -25,13 +30,14 @@ recordsRouter.get('/create', (req, res, next) => {
  * POST /records/create - Create new record
  */
 recordsRouter.post('/create', (req, res, next) => {
-  const validation = validateCreateInput(req.body);
+  const input = fields(req.body, CREATE_FIELDS);
+  const validation = validateCreateInput(input);
 
   if (!validation.valid) {
     res.status(400);
     renderPage(res, next, 'error', 'Error', {
       errors: validation.errors,
-      values: req.body,
+      values: input,
       backLink: '/records/create'
     });
     return;
@@ -39,11 +45,11 @@ recordsRouter.post('/create', (req, res, next) => {
 
   try {
     const record = store.create({
-      documentNumber: req.body.documentNumber,
-      fullName: req.body.fullName,
-      birthDate: req.body.birthDate,
-      birthplace: req.body.birthplace,
-      status: req.body.status
+      documentNumber: input.documentNumber,
+      fullName: input.fullName,
+      birthDate: input.birthDate,
+      birthplace: input.birthplace,
+      status: input.status as CivilRecord['status']
     });
 
     res.redirect(`/records/${encodeURIComponent(record.documentNumber)}`);
@@ -56,7 +62,7 @@ recordsRouter.post('/create', (req, res, next) => {
     renderPage(res, next, 'error', 'Error', {
       errors: [],
       message: error.message,
-      values: req.body,
+      values: input,
       backLink: '/records/create'
     });
   }
@@ -73,7 +79,8 @@ recordsRouter.get('/search', (req, res, next) => {
  * POST /records/search - Execute search
  */
 recordsRouter.post('/search', (req, res, next) => {
-  const validation = validateSearchInput(req.body);
+  const input = fields(req.body, SEARCH_FIELDS);
+  const validation = validateSearchInput(input);
 
   if (!validation.valid) {
     res.status(400);
@@ -86,11 +93,11 @@ recordsRouter.post('/search', (req, res, next) => {
 
   let results: ReturnType<typeof store.findByNameSubstring> = [];
 
-  if (req.body.documentNumber && req.body.documentNumber.trim() !== '') {
-    const record = store.findByDocumentNumber(req.body.documentNumber.trim());
+  if (input.documentNumber.trim() !== '') {
+    const record = store.findByDocumentNumber(input.documentNumber.trim());
     results = record ? [record] : [];
-  } else if (req.body.nameSubstring && req.body.nameSubstring.trim() !== '') {
-    results = store.findByNameSubstring(req.body.nameSubstring.trim());
+  } else if (input.nameSubstring.trim() !== '') {
+    results = store.findByNameSubstring(input.nameSubstring.trim());
   }
 
   renderPage(res, next, 'search-results', 'Search Results', {

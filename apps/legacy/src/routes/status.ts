@@ -5,9 +5,11 @@
 import { Router } from 'express';
 import type { NextFunction, Response } from 'express';
 import { store } from '../store/store.js';
+import type { CivilRecord } from '../store/store.js';
 import { isStoreError } from '../store/errors.js';
 import { validateStatusChange } from '../validation/validators.js';
 import { renderPage } from './render-page.js';
+import { field } from '../http/form-fields.js';
 
 export const statusRouter = Router();
 
@@ -38,7 +40,8 @@ statusRouter.get('/:documentNumber/change-status', (req, res, next) => {
  * POST /records/:documentNumber/change-status - Submit status change (go to confirmation)
  */
 statusRouter.post('/:documentNumber/change-status', (req, res, next) => {
-  const validation = validateStatusChange(req.body);
+  const submitted = field(req.body?.newStatus);
+  const validation = validateStatusChange({ newStatus: submitted });
 
   if (!validation.valid) {
     res.status(400);
@@ -50,7 +53,7 @@ statusRouter.post('/:documentNumber/change-status', (req, res, next) => {
   }
 
   const documentNumber = encodeURIComponent(req.params.documentNumber);
-  const newStatus = encodeURIComponent(req.body.newStatus);
+  const newStatus = encodeURIComponent(submitted);
   res.redirect(`/records/${documentNumber}/change-status/confirm?newStatus=${newStatus}`);
 });
 
@@ -65,7 +68,7 @@ statusRouter.get('/:documentNumber/change-status/confirm', (req, res, next) => {
     return;
   }
 
-  const newStatus = req.query.newStatus as string;
+  const newStatus = field(req.query.newStatus);
   const validation = validateStatusChange({ newStatus });
 
   if (!validation.valid) {
@@ -84,7 +87,8 @@ statusRouter.get('/:documentNumber/change-status/confirm', (req, res, next) => {
  * POST /records/:documentNumber/change-status/confirm - Execute status change
  */
 statusRouter.post('/:documentNumber/change-status/confirm', (req, res, next) => {
-  const validation = validateStatusChange(req.body);
+  const confirmed = field(req.body?.newStatus);
+  const validation = validateStatusChange({ newStatus: confirmed });
 
   if (!validation.valid) {
     res.status(400);
@@ -96,7 +100,7 @@ statusRouter.post('/:documentNumber/change-status/confirm', (req, res, next) => 
   }
 
   try {
-    store.updateStatus(req.params.documentNumber, req.body.newStatus);
+    store.updateStatus(req.params.documentNumber, confirmed as CivilRecord['status']);
     res.redirect(`/records/${encodeURIComponent(req.params.documentNumber)}`);
   } catch (error) {
     if (!isStoreError(error, 'RECORD_NOT_FOUND')) {

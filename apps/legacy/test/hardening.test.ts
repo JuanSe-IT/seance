@@ -1,0 +1,181 @@
+/**
+ * Example tests for the public hardening: record cap, copies from the store,
+ * repeated form fields, security headers, trusted proxy hop and origin secret.
+ */
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import express from 'express';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { app } from '../src/app.js';
+import { DEFAULT_MAX_RECORDS, InMemoryStore, parseMaxRecords, store } from '../src/store/store.js';
+import { StoreError } from '../src/store/errors.js';
+import { SEED_RECORDS } from '../src/store/seed-data.js';
+import { applySecurity } from '../src/http/security.js';
+
+const record = (documentNumber: string) => ({
+  documentNumber,
+  fullName: 'Cap Test',
+  birthDate: '01/01/2000',
+  birthplace: '01',
+  status: 'ACTIVE' as const
+});
+
+async function listen(target: express.Express): Promise<{ server: Server; url: string }> {
+  const server = await new Promise<Server>((resolve) => {
+    const s = target.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+describe('record cap', () => {
+  it('evicts the oldest created record when the cap is reached, never a seed', () => {
+    const capped = new InMemoryStore(() => new Date('2024-01-01T00:00:00.000Z'), { maxRecords: 2 });
+    capped.create(record('CAP-1'));
+    capped.create(record('CAP-2'));
+    capped.create(record('CAP-3'));
+    expect(capped.findByDocumentNumber('CAP-1')).toBeNull();
+    expect(capped.findByDocumentNumber('CAP-2')).not.toBeNull();
+    expect(capped.findByDocumentNumber('CAP-3')).not.toBeNull();
+    expect(capped.getAll()).toHaveLength(SEED_RECORDS.length + 2);
+    for (const seed of SEED_RECORDS) {
+      expect(capped.findByDocumentNumber(seed.documentNumber)).not.toBeNull();
+    }
+  });
+
+  it('allows the document number of an evicted record to be created again', () => {
+    const capped = new InMemoryStore(undefined, { maxRecords: 1 });
+    capped.create(record('CAP-A'));
+    capped.create(record('CAP-B'));
+    expect(() => capped.create(record('CAP-A'))).not.toThrow();
+    expect(capped.findByDocumentNumber('CAP-B')).toBeNull();
+  });
+
+  it('parses the cap from configuration', () => {
+    expect(parseMaxRecords(undefined)).toBe(DEFAULT_MAX_RECORDS);
+    expect(parseMaxRecords('')).toBe(DEFAULT_MAX_RECORDS);
+    expect(parseMaxRecords('25')).toBe(25);
+    for (const bad of ['0', '-1', '1.5', 'abc', '10e3']) {
+      expect(() => parseMaxRecords(bad)).toThrow(StoreError);
+    }
+  });
+
+  it('rejects an invalid cap in the constructor', () => {
+    expect(() => new InMemoryStore(undefined, { maxRecords: 0 })).toThrow(StoreError);
+  });
+});
+
+describe('store returns copies', () => {
+  beforeEach(() => store.reset());
+
+  it('does not let callers mutate stored or seed records', () => {
+    const seedDoc = SEED_RECORDS[0].documentNumber;
+    const found = store.findByDocumentNumber(seedDoc);
+    found!.status = 'ARCHIVED';
+    store.getAll()[0].fullName = 'Changed';
+    store.findByNameSubstring(SEED_RECORDS[0].fullName.slice(0, 3))[0].fullName = 'Changed';
+    expect(store.findByDocumentNumber(seedDoc)!.status).toBe(SEED_RECORDS[0].status);
+    expect(store.getAll().some((r) => r.fullName === 'Changed')).toBe(false);
+
+    const created = store.create(record('COPY-1'));
+    created.status = 'SUSPENDED';
+    const updated = store.updateStatus('COPY-1', 'ARCHIVED');
+    updated.status = 'ACTIVE';
+    expect(store.findByDocumentNumber('COPY-1')!.status).toBe('ARCHIVED');
+  });
+});
+
+describe('repeated form fields and headers on the real app', () => {
+  let server: Server;
+  let url: string;
+  beforeAll(async () => {
+    ({ server, url } = await listen(app));
+  });
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  beforeEach(() => store.reset());
+
+  const postRaw = (path: string, body: string) =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body,
+      redirect: 'manual'
+    });
+
+  it('answers 400, not 500, when a create field is sent twice', async () => {
+    const res = await postRaw('/records/create',
+      'documentNumber=A1&documentNumber=A2&fullName=Ana&birthDate=01/01/2000&birthplace=01&status=ACTIVE');
+    expect(res.status).toBe(400);
+  });
+
+  it('answers 400, not 500, when a search field is sent twice', async () => {
+    const res = await postRaw('/records/search', 'nameSubstring=an&nameSubstring=ma');
+    expect(res.status).toBe(400);
+  });
+
+  it('answers 400, not 500, for repeated status values in body and query', async () => {
+    const doc = SEED_RECORDS[0].documentNumber;
+    const post = await postRaw(`/records/${doc}/change-status`, 'newStatus=ACTIVE&newStatus=ARCHIVED');
+    expect(post.status).toBe(400);
+    const confirm = await postRaw(`/records/${doc}/change-status/confirm`, 'newStatus=ACTIVE&newStatus=ARCHIVED');
+    expect(confirm.status).toBe(400);
+    const get = await fetch(`${url}/records/${doc}/change-status/confirm?newStatus=ACTIVE&newStatus=ARCHIVED`);
+    expect(get.status).toBe(400);
+  });
+
+  it('sends security headers and hides the framework', async () => {
+    const res = await fetch(`${url}/`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(res.headers.get('x-powered-by')).toBeNull();
+  });
+});
+
+describe('environment-driven security', () => {
+  function securedApp(env: NodeJS.ProcessEnv): express.Express {
+    const a = express();
+    applySecurity(a, env);
+    a.get('/ip', (req, res) => res.type('text/plain').send(req.ip));
+    return a;
+  }
+
+  it('without SEANCE_ORIGIN_SECRET, requests need no header', async () => {
+    const { server, url } = await listen(securedApp({}));
+    try {
+      expect((await fetch(`${url}/ip`)).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('with SEANCE_ORIGIN_SECRET, only the matching header passes', async () => {
+    const { server, url } = await listen(securedApp({ SEANCE_ORIGIN_SECRET: 'a'.repeat(64) }));
+    try {
+      expect((await fetch(`${url}/ip`)).status).toBe(403);
+      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'b'.repeat(64) } })).status).toBe(403);
+      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'a' } })).status).toBe(403);
+      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'a'.repeat(64) } })).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('with SEANCE_TRUST_PROXY=1, a forged left-most X-Forwarded-For entry is ignored', async () => {
+    const { server, url } = await listen(securedApp({ SEANCE_TRUST_PROXY: '1' }));
+    try {
+      const res = await fetch(`${url}/ip`, { headers: { 'x-forwarded-for': '203.0.113.9, 198.51.100.7' } });
+      expect(await res.text()).toBe('198.51.100.7');
+    } finally {
+      server.close();
+    }
+  });
+
+  it('without SEANCE_TRUST_PROXY, X-Forwarded-For is not trusted at all', async () => {
+    const { server, url } = await listen(securedApp({}));
+    try {
+      const res = await fetch(`${url}/ip`, { headers: { 'x-forwarded-for': '198.51.100.7' } });
+      expect(await res.text()).not.toBe('198.51.100.7');
+    } finally {
+      server.close();
+    }
+  });
+});

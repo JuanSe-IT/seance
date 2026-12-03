@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { indexRouter } from './routes/index.js';
 import { recordsRouter } from './routes/records.js';
 import { statusRouter } from './routes/status.js';
+import { applySecurity } from './http/security.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,6 +18,9 @@ export const app = express();
 // View engine setup
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+
+// Security settings first, so they also cover static files (see http/security.ts)
+applySecurity(app);
 
 // Middleware
 app.use(express.urlencoded({ extended: false }));

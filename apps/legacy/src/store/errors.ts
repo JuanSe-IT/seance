@@ -3,7 +3,7 @@
  * Callers branch on `code`, never on the message text.
  */
 
-export type StoreErrorCode = 'DUPLICATE_DOCUMENT_NUMBER' | 'RECORD_NOT_FOUND';
+export type StoreErrorCode = 'DUPLICATE_DOCUMENT_NUMBER' | 'RECORD_NOT_FOUND' | 'INVALID_CONFIGURATION';
 
 export class StoreError extends Error {
   readonly code: StoreErrorCode;
