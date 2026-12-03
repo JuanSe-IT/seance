@@ -163,6 +163,7 @@ A target says where on the page to act. It is a discriminated union on `strategy
 - **Why a union and not a single `{ strategy, value }` shape:** a role locator needs both a role and an accessible name, which one `value` cannot carry without encoding two things in one string.
 - **Fallback locators are not part of v1.** A fixed, single locator per target keeps the scanner simple and failures explicit. A later manifest version can add them.
 - Values are length-capped (200) and must not contain control characters. A `css` selector is the last resort and is never produced when a role, label or text locator is unique.
+- A target must match exactly one element, because the runtime fails on more than one match. Legacy pages often use a table for page layout, so the role `table` matches both the layout table and the content table on every page of the demo application; the reference manifest therefore addresses the content table with the CSS selector `table table`, which matches only the nested content table.
 
 ## Steps
 A step is a discriminated union on `action`. v1 has eight actions.
@@ -282,7 +283,7 @@ The hand-written example lives at `packages/core/examples/legacy-manifest.json` 
         { "action": "select", "target": { "strategy": "label", "value": "Initial Status" }, "param": "status" },
         { "action": "click", "target": { "strategy": "role", "role": "button", "name": "Create Record" } },
         { "action": "waitForUrl", "path": "/records/{documentNumber}" },
-        { "action": "extractFields", "target": { "strategy": "role", "role": "table" },
+        { "action": "extractFields", "target": { "strategy": "css", "value": "table table" },
           "fields": [
             { "label": "Document Number", "into": "documentNumber" },
             { "label": "Full Name", "into": "fullName" },
@@ -335,7 +336,7 @@ The hand-written example lives at `packages/core/examples/legacy-manifest.json` 
         { "action": "fill", "target": { "strategy": "label", "value": "Name (substring)" }, "param": "nameSubstring" },
         { "action": "click", "target": { "strategy": "role", "role": "button", "name": "Search" } },
         { "action": "waitForVisible", "target": { "strategy": "role", "role": "heading", "name": "Search Results" } },
-        { "action": "extractTable", "target": { "strategy": "role", "role": "table" }, "into": "records", "onMissing": "empty",
+        { "action": "extractTable", "target": { "strategy": "css", "value": "table table" }, "into": "records", "onMissing": "empty",
           "columns": [
             { "header": "Document Number", "into": "documentNumber" },
             { "header": "Full Name", "into": "fullName" },
@@ -374,7 +375,7 @@ The hand-written example lives at `packages/core/examples/legacy-manifest.json` 
         { "action": "waitForUrl", "path": "/records/{documentNumber}/change-status/confirm?newStatus={newStatus}" },
         { "action": "click", "target": { "strategy": "role", "role": "button", "name": "Confirm Change" } },
         { "action": "waitForUrl", "path": "/records/{documentNumber}" },
-        { "action": "extractFields", "target": { "strategy": "role", "role": "table" },
+        { "action": "extractFields", "target": { "strategy": "css", "value": "table table" },
           "fields": [
             { "label": "Document Number", "into": "documentNumber" },
             { "label": "Status", "into": "status" }

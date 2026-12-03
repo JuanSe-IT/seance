@@ -192,8 +192,8 @@
             }
           ],
           "target": {
-            "role": "table",
-            "strategy": "role"
+            "strategy": "css",
+            "value": "table table"
           }
         }
       ]
@@ -343,8 +343,8 @@
           "into": "records",
           "onMissing": "empty",
           "target": {
-            "role": "table",
-            "strategy": "role"
+            "strategy": "css",
+            "value": "table table"
           }
         }
       ]
@@ -447,8 +447,8 @@
             }
           ],
           "target": {
-            "role": "table",
-            "strategy": "role"
+            "strategy": "css",
+            "value": "table table"
           }
         }
       ]
