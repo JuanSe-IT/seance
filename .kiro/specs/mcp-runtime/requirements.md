@@ -1,0 +1,216 @@
+# Requirements Document
+
+## Introduction
+
+The MCP runtime ("the medium", package `@seance/mcp-runtime`) turns a Spirit Manifest into a live MCP server. Each manifest tool becomes an MCP tool. Calling it runs the tool's steps in a real Chromium browser against the legacy web application and returns typed output. No language model is involved at run time: the same input drives the same steps every time.
+
+This is the point where an AI agent operates a legacy system that has no API. The runtime therefore treats two things as hostile: the arguments an agent sends, and the text the legacy page returns. The manifest is trusted configuration, and it is the only source of selectors, paths and hosts.
+
+The runtime also ships the exorcism command, which proves each tool works by calling it through a real MCP client against the running application.
+
+## Glossary
+
+- **Runtime**: the `@seance/mcp-runtime` package, including its server and command-line tool.
+- **Manifest**: a Spirit Manifest validated by `@seance/core` (`parseManifest`).
+- **Tool**: an entry of `Manifest.tools`, exposed as one MCP tool with the same name.
+- **Target**: the legacy application, identified by the origin of `Manifest.target.baseUrl`.
+- **Call**: one `tools/call` request for one Tool.
+- **Executor**: the module that runs a Tool's steps for one Call and returns its output.
+- **Call context**: the isolated browser context created for exactly one Call.
+- **Exorcism**: the verification command that calls every Tool through an MCP client and checks the result.
+- Acceptance criteria use EARS notation: `THE <system> SHALL ...` (always), `WHEN <trigger>, THE <system> SHALL ...` (event), `WHILE <state>, ...` (state), `WHERE <feature>, ...` (optional feature), `IF <unwanted condition>, THEN THE <system> SHALL ...` (unwanted behavior).
+
+## Requirements
+
+### Requirement 1: Manifest loading
+
+**User Story:** As an operator, I want the runtime to start only from a valid manifest, so that a broken contract never reaches an agent.
+
+#### Acceptance Criteria
+
+1. WHEN the Runtime starts, THE Runtime SHALL read the manifest file and validate it with `parseManifest` before it opens any transport or browser.
+2. IF `parseManifest` throws a `ManifestError`, THEN THE Runtime SHALL print the error code and every issue path and message to standard error, and exit with a non-zero status.
+3. IF the manifest file cannot be read, THEN THE Runtime SHALL print a typed error with the stable code `MANIFEST_UNREADABLE` and exit with a non-zero status.
+4. THE Runtime SHALL load the manifest once at startup and SHALL NOT reload it while it runs.
+
+### Requirement 2: Target host policy
+
+**User Story:** As a security reviewer, I want the runtime to refuse targets it was not told to trust, so that a manifest cannot turn the runtime into a request forwarder to internal networks.
+
+#### Acceptance Criteria
+
+1. WHEN the Runtime starts, THE Runtime SHALL resolve the hostname of `Manifest.target.baseUrl` and classify every resolved address.
+2. IF any resolved address is loopback, private (RFC 1918 and unique-local), link-local (including `169.254.169.254`) or unspecified, and the host is not explicitly allowed, THEN THE Runtime SHALL refuse to start with the stable code `TARGET_NOT_ALLOWED`.
+3. WHERE the operator passes an explicit local flag naming the target host, THE Runtime SHALL accept that host.
+4. WHERE the environment lists allowed target origins, THE Runtime SHALL accept a target whose origin is on that list.
+5. THE Runtime SHALL accept only the `http:` and `https:` schemes for the target.
+6. THE Runtime SHALL NOT take a host, scheme or port from any tool argument.
+
+### Requirement 3: Tool catalog
+
+**User Story:** As an AI agent, I want an accurate list of tools with typed schemas, so that I can call them correctly without guessing.
+
+#### Acceptance Criteria
+
+1. WHEN a client sends `tools/list`, THE Runtime SHALL return one entry per Tool, in manifest order, with the Tool's name and description.
+2. THE Runtime SHALL return as each entry's `inputSchema` a schema deep-equal to `toMcpInputSchema(tool)`.
+3. THE Runtime SHALL return each Tool's `outputSchema` unchanged from the manifest.
+4. WHEN a Tool has `mutating: false`, THE Runtime SHALL set `readOnlyHint` to `true` on its annotations.
+5. WHEN a Tool has `mutating: true`, THE Runtime SHALL set `readOnlyHint` to `false` on its annotations.
+6. THE Runtime SHALL set `destructiveHint` to `false` and `openWorldHint` to `false` on every Tool's annotations.
+7. THE Runtime SHALL expose only manifest Tools, and SHALL NOT expose the browser, the filesystem or a shell as MCP tools or resources.
+
+### Requirement 4: Input validation before any browser action
+
+**User Story:** As a security reviewer, I want every argument validated before the browser starts, so that hostile or malformed input never reaches the legacy application.
+
+#### Acceptance Criteria
+
+1. WHEN a client sends `tools/call` for a name that is not a Tool, THE Runtime SHALL return an MCP protocol error and SHALL NOT start a browser.
+2. WHEN a Call arrives, THE Runtime SHALL validate the arguments against the Tool's input schema before it acquires a browser or a concurrency slot.
+3. IF the arguments fail validation, THEN THE Runtime SHALL return a result with `isError: true` and the code `INPUT_INVALID` that lists each failing property by name and rule, and SHALL NOT start a browser.
+4. THE Runtime SHALL reject a property that the input schema does not declare.
+5. THE Runtime SHALL check the length of every string argument against a fixed global cap and against the schema's `maxLength` before it evaluates any `pattern`, so that a costly pattern never runs on an oversized value.
+6. THE Runtime SHALL NOT echo a rejected argument value in an error message.
+
+### Requirement 5: Step execution
+
+**User Story:** As an AI agent, I want each tool to run its recorded flow exactly, so that the legacy system behaves the same way on every call.
+
+#### Acceptance Criteria
+
+1. WHEN a Call passes validation, THE Executor SHALL run the Tool's steps in manifest order, one at a time.
+2. WHEN a step is `goto`, THE Executor SHALL navigate to `baseUrl` plus the path produced by `substitutePath`.
+3. IF a navigation answers with status 400 or above, THEN THE Executor SHALL fail the step with the code `HTTP_ERROR`.
+4. IF a navigation cannot complete (network failure, blocked request or redirect off the Target origin), THEN THE Executor SHALL fail the step with the code `NAVIGATION_FAILED`.
+5. WHEN a step is `fill`, THE Executor SHALL type the argument value into the target field, and WHEN the argument is optional and omitted, THE Executor SHALL skip the step.
+6. WHEN a step is `select`, THE Executor SHALL choose the option whose `value` attribute equals the argument, and WHEN the argument is optional and omitted, THE Executor SHALL skip the step.
+7. WHEN a step is `click`, THE Executor SHALL click the target and wait for any navigation it starts.
+8. WHEN a step is `waitForUrl`, THE Executor SHALL wait until the page path and query equal the substituted path template.
+9. WHEN a step is `waitForVisible`, THE Executor SHALL wait until the target is visible.
+10. THE Executor SHALL resolve a target with `getByRole` for strategy `role`, `getByLabel` for `label`, `getByText` for `text`, and `locator` for `css`, honoring `name` and `exact`.
+11. THE Executor SHALL use auto-waiting locators and SHALL NOT use fixed sleeps.
+12. IF a target matches no element, THEN THE Executor SHALL fail the step with the code `TARGET_NOT_FOUND`.
+13. IF a target matches more than one element, THEN THE Executor SHALL fail the step with the code `TARGET_NOT_FOUND` and SHALL NOT act on any of them.
+14. IF a step exceeds its timeout, THEN THE Executor SHALL fail the step with the code `STEP_TIMEOUT`.
+15. WHEN a step is `extractFields`, THE Executor SHALL read the label/value rows of the target table, matching labels as defined by the manifest design, and write each value to its output property.
+16. WHEN a step is `extractTable`, THE Executor SHALL read one object per body row, matching columns by header, into the output list.
+17. IF an extracted label, header or column is missing, or a cell cannot be converted to its declared output type, THEN THE Executor SHALL fail the step with the code `EXTRACT_MISMATCH`.
+18. WHEN an `extractTable` target is absent and `onMissing` is `"empty"`, THE Executor SHALL produce an empty list.
+19. WHEN a Tool is read-only and a step fails with `STEP_TIMEOUT`, THE Runtime SHALL retry the whole Call once, and SHALL NOT retry a mutating Tool.
+
+### Requirement 6: Browser containment
+
+**User Story:** As a security reviewer, I want each call isolated and confined to the target, so that one call cannot leak state or reach other systems.
+
+#### Acceptance Criteria
+
+1. THE Runtime SHALL run Chromium headless with the least privilege available, and SHALL document any sandbox restriction it must disable.
+2. WHEN a Call starts, THE Runtime SHALL create a new Call context, and WHEN the Call ends by any path, THE Runtime SHALL close it.
+3. THE Runtime SHALL NOT share cookies, storage or pages between Call contexts.
+4. THE Runtime SHALL abort every request of a Call context whose origin differs from the Target origin, including redirects and sub-resources, and SHALL abort every request whose scheme is not `http:` or `https:`.
+5. THE Runtime SHALL deny downloads, permission prompts and new windows in every Call context.
+6. THE Runtime SHALL apply a per-step timeout (default 10 seconds) and a per-Call timeout (default 60 seconds), both configurable and both with an upper bound.
+7. IF the per-Call timeout elapses, THEN THE Runtime SHALL stop the Call, close its context and return `STEP_TIMEOUT`.
+8. IF the browser process exits or crashes, THEN THE Runtime SHALL fail the affected Calls with a typed error and SHALL start a new browser for the next Call.
+9. WHEN the Runtime shuts down, THE Runtime SHALL close the browser and every open Call context.
+
+### Requirement 7: Concurrency and queueing
+
+**User Story:** As an operator on a small host, I want a hard cap on simultaneous browsers, so that a burst of calls cannot exhaust memory.
+
+#### Acceptance Criteria
+
+1. THE Runtime SHALL run at most 2 Calls at the same time, and this limit SHALL be configurable.
+2. WHEN more Calls arrive than the limit allows, THE Runtime SHALL queue them in arrival order, up to a bounded queue length.
+3. IF the queue is full, THEN THE Runtime SHALL return `isError: true` with the code `BUSY` immediately and SHALL NOT start a browser.
+4. WHEN a Call finishes, fails or times out, THE Runtime SHALL release its slot.
+5. THE Runtime SHALL count time spent in the queue against the per-Call timeout.
+
+### Requirement 8: Results and error reporting
+
+**User Story:** As an AI agent, I want typed, validated results and stable error codes, so that I can tell success from failure and react to each failure kind.
+
+#### Acceptance Criteria
+
+1. WHEN a Call succeeds, THE Runtime SHALL validate the produced output against the Tool's `outputSchema`.
+2. WHEN the output is valid, THE Runtime SHALL return it as `structuredContent` and as a JSON text block with the same content.
+3. IF the produced output is not valid against `outputSchema`, THEN THE Runtime SHALL return `isError: true` with the code `OUTPUT_INVALID` and SHALL NOT return the invalid data.
+4. WHEN a step fails, THE Runtime SHALL return `isError: true` with a JSON body containing `tool`, `stepIndex`, `action`, `code` and `message`.
+5. THE Runtime SHALL use only these error codes for failed Calls: `INPUT_INVALID`, `STEP_TIMEOUT`, `TARGET_NOT_FOUND`, `NAVIGATION_FAILED`, `HTTP_ERROR`, `EXTRACT_MISMATCH`, `OUTPUT_INVALID`, `BUSY`.
+6. THE Runtime SHALL build every error message from fixed text plus the tool name, step index, action and code, and SHALL NOT include page text or argument values.
+7. THE Runtime SHALL NOT report a failed Call as a success. WHEN the legacy application rejects an action (for example a duplicate document number), THE Runtime SHALL return `isError: true`.
+
+### Requirement 9: Untrusted page data
+
+**User Story:** As a security reviewer, I want everything read from the legacy page treated as data, so that page content cannot steer the agent or the runtime.
+
+#### Acceptance Criteria
+
+1. THE Runtime SHALL return text read from a page only as values of declared output properties.
+2. THE Runtime SHALL cap the length of each extracted string, the number of rows of each extracted list and the total size of one result, and IF a cap is exceeded, THEN THE Runtime SHALL return `OUTPUT_INVALID`.
+3. THE Runtime SHALL NOT evaluate, execute or follow instructions found in page text, and SHALL NOT use page text as a selector, path or host.
+4. THE Runtime SHALL take every selector, path and host only from the validated manifest, and SHALL use tool arguments only as values to type, select or substitute into path templates.
+
+### Requirement 10: Transports
+
+**User Story:** As a user of Kiro and other MCP clients, I want to connect over stdio locally and over HTTP when hosted, so that the same server works in both places.
+
+#### Acceptance Criteria
+
+1. WHERE the operator starts the Runtime in stdio mode, THE Runtime SHALL speak MCP over standard input and output.
+2. WHILE in stdio mode, THE Runtime SHALL write logs only to standard error.
+3. WHERE the operator passes an HTTP port, THE Runtime SHALL serve MCP over Streamable HTTP at the path `/mcp`.
+4. THE Runtime SHALL NOT implement the deprecated HTTP+SSE transport.
+5. WHEN a request to `/mcp` uses an unsupported method, THE Runtime SHALL answer with a JSON-RPC error and an HTTP status that matches it.
+6. THE Runtime SHALL limit the size of an HTTP request body.
+7. WHERE the Runtime listens over HTTP, THE Runtime SHALL bind to the loopback interface unless the operator names another interface.
+8. THE Runtime SHALL answer `GET /health` with status 200 when the server is ready, and SHALL NOT reveal tool inputs or manifest content there.
+
+### Requirement 11: Logging and privacy
+
+**User Story:** As a data protection reviewer, I want logs without personal data, so that a real deployment does not leak what agents type.
+
+#### Acceptance Criteria
+
+1. THE Runtime SHALL log, for each Call, only the tool name, the duration, the outcome and the error code.
+2. THE Runtime SHALL NOT log tool arguments, extracted values or page text.
+3. THE Runtime SHALL NOT log secrets or environment variable values.
+
+### Requirement 12: Command-line interface
+
+**User Story:** As an operator, I want two simple commands, so that I can serve a manifest and verify it.
+
+#### Acceptance Criteria
+
+1. WHEN the operator runs `seance serve --manifest <file>`, THE Runtime SHALL serve the manifest over stdio.
+2. WHEN the operator adds `--http <port>`, THE Runtime SHALL serve it over Streamable HTTP as defined in Requirement 10.
+3. WHEN the operator runs `seance exorcise --manifest <file>`, THE Runtime SHALL run the Exorcism defined in Requirement 13.
+4. IF an argument is missing or unknown, THEN THE Runtime SHALL print a usage message to standard error and exit with a non-zero status.
+
+### Requirement 13: Exorcism verification
+
+**User Story:** As a maintainer, I want one command that proves each tool works against the real application, so that I can trust the manifest before an agent uses it.
+
+#### Acceptance Criteria
+
+1. WHEN the Exorcism runs, THE Runtime SHALL start the server over stdio as a child process and connect to it with a real MCP client.
+2. THE Runtime SHALL, for each Tool, build one valid input from a fixture file that is keyed by tool name, and SHALL fail that Tool with the code `FIXTURE_MISSING` when no fixture exists.
+3. THE Runtime SHALL call each Tool through the MCP client and check the result against the Tool's `outputSchema`.
+4. THE Runtime SHALL support a unique-value token in fixtures, replaced by a fresh value for each run, so that mutating Tools can run repeatedly against one application.
+5. THE Runtime SHALL write `exorcism-report.json` with one entry per Tool containing the tool name, `pass` or `fail`, the duration in milliseconds and the error code, if any.
+6. THE Runtime SHALL write the report in a deterministic key order, and SHALL NOT include tool inputs or extracted values.
+7. IF any Tool fails, THEN THE Runtime SHALL exit with a non-zero status after it has run every Tool.
+8. WHERE the manifest contains mutating Tools, THE Runtime SHALL run them only when the operator passes an explicit flag.
+
+### Requirement 14: Kiro connection
+
+**User Story:** As a Kiro user, I want the workspace to register the runtime and a limited agent, so that Kiro's agent can operate the legacy system and nothing else.
+
+#### Acceptance Criteria
+
+1. THE workspace SHALL contain `.kiro/settings/mcp.json` registering the Runtime in stdio mode on the reference manifest, using relative paths only and no secrets.
+2. THE registration SHALL list only read-only Tools in `autoApprove`, so that mutating Tools ask for confirmation.
+3. THE workspace SHALL contain a custom agent that can use only the Runtime's tools, with no shell and no file-write capability.
+4. THE names and descriptions of the registration and the agent SHALL state their function only.
+5. IF relative paths do not resolve in Kiro, THEN THE registration SHALL use an `npm run -w @seance/mcp-runtime` command instead.
