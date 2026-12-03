@@ -7,18 +7,17 @@ set -euo pipefail
 LOG_GROUP=${1:?log group required}
 REGION=${2:?region required}
 HOST_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 # Writes stdin to a file only if the content differs. Returns 0 when it changed.
 write_if_changed() {
-  local target=$1 mode=$2 tmp
-  tmp=$(mktemp)
+  local target=$1 mode=$2 tmp="$WORK_DIR/candidate"
   cat > "$tmp"
   if [[ -f "$target" ]] && cmp -s "$tmp" "$target"; then
-    rm -f "$tmp"
     return 1
   fi
   install -D -m "$mode" "$tmp" "$target"
-  rm -f "$tmp"
   return 0
 }
 
@@ -61,6 +60,8 @@ if [[ $docker_changed == 1 ]] || ! systemctl is-active --quiet docker; then
 fi
 
 echo "== automatic security updates (no automatic reboot)"
+# Security-only updates are a deliberate choice for an unattended demo: they fix
+# vulnerabilities while keeping the package set stable between deploys.
 dnf install -y -q dnf-automatic
 # Amazon Linux 2023 pins repositories to the AMI release; track the latest release
 # so security updates are actually found.
@@ -79,7 +80,12 @@ systemctl enable --now dnf-automatic.timer
 
 echo "== Seance units"
 units_changed=0
-install -d -m 755 /opt/seance/bin
+install -d -m 755 /opt/seance/bin /opt/seance/releases
+# App environment (origin secret) is written by deploy.sh; the unit needs the file to exist.
+install -d -m 700 /etc/seance
+if [[ ! -f /etc/seance/app.env ]]; then
+  install -m 600 /dev/null /etc/seance/app.env
+fi
 write_if_changed /opt/seance/bin/watchdog.sh 755 < "$HOST_DIR/watchdog.sh" || true
 for unit in seance.service seance-watchdog.service seance-watchdog.timer seance-prune.service seance-prune.timer; do
   if write_if_changed "/etc/systemd/system/$unit" 644 < "$HOST_DIR/$unit"; then
