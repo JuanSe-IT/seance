@@ -21,6 +21,7 @@ ExecStart=/usr/bin/docker run --rm --name seance \
   -e NODE_OPTIONS=--max-old-space-size=512 \
   -e SEANCE_TRUST_PROXY=1 \
   -e SEANCE_REQUIRE_ORIGIN_SECRET=1 \
+  -e SEANCE_RATE_LIMIT=1 \
   -e SEANCE_MAX_RECORDS=1000 \
   seance:current
 ExecStop=/usr/bin/docker stop -t 20 seance
