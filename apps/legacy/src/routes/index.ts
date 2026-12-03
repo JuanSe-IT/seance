@@ -4,17 +4,15 @@
 
 import { Router } from 'express';
 import { store } from '../store/store.js';
+import { renderPage } from './render-page.js';
 
 export const indexRouter = Router();
 
 /**
  * Home page
  */
-indexRouter.get('/', (req, res) => {
-  res.render('layout', {
-    title: 'Home',
-    body: res.render('home', {}, (err, html) => html || '')
-  });
+indexRouter.get('/', (req, res, next) => {
+  renderPage(res, next, 'home', 'Home');
 });
 
 /**

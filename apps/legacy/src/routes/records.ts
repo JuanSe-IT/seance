@@ -1,39 +1,37 @@
 /**
  * Record CRUD routes
+ *
+ * Registration order matters: the fixed paths /create and /search must be
+ * registered before /:documentNumber, or the parameter route would capture them.
  */
 
 import { Router } from 'express';
 import { store } from '../store/store.js';
 import { BIRTHPLACE_CODES } from '../store/seed-data.js';
 import { validateCreateInput, validateSearchInput } from '../validation/validators.js';
+import { renderPage } from './render-page.js';
 
 export const recordsRouter = Router();
 
 /**
  * GET /records/create - Show create form
  */
-recordsRouter.get('/create', (req, res) => {
-  res.render('layout', {
-    title: 'Create Record',
-    body: res.render('create-form', {}, (err, html) => html || '')
-  });
+recordsRouter.get('/create', (req, res, next) => {
+  renderPage(res, next, 'create-form', 'Create Record');
 });
 
 /**
  * POST /records/create - Create new record
  */
-recordsRouter.post('/create', (req, res) => {
+recordsRouter.post('/create', (req, res, next) => {
   const validation = validateCreateInput(req.body);
 
   if (!validation.valid) {
     res.status(400);
-    res.render('layout', {
-      title: 'Error',
-      body: res.render('error', {
-        errors: validation.errors,
-        values: req.body,
-        backLink: '/records/create'
-      }, (err, html) => html || '')
+    renderPage(res, next, 'error', 'Error', {
+      errors: validation.errors,
+      values: req.body,
+      backLink: '/records/create'
     });
     return;
   }
@@ -47,17 +45,14 @@ recordsRouter.post('/create', (req, res) => {
       status: req.body.status
     });
 
-    res.redirect(`/records/${record.documentNumber}`);
+    res.redirect(`/records/${encodeURIComponent(record.documentNumber)}`);
   } catch (error) {
     res.status(409);
-    res.render('layout', {
-      title: 'Error',
-      body: res.render('error', {
-        errors: [],
-        message: error instanceof Error ? error.message : 'Failed to create record',
-        values: req.body,
-        backLink: '/records/create'
-      }, (err, html) => html || '')
+    renderPage(res, next, 'error', 'Error', {
+      errors: [],
+      message: error instanceof Error ? error.message : 'Failed to create record',
+      values: req.body,
+      backLink: '/records/create'
     });
   }
 });
@@ -65,27 +60,21 @@ recordsRouter.post('/create', (req, res) => {
 /**
  * GET /records/search - Show search form
  */
-recordsRouter.get('/search', (req, res) => {
-  res.render('layout', {
-    title: 'Search Records',
-    body: res.render('search-form', {}, (err, html) => html || '')
-  });
+recordsRouter.get('/search', (req, res, next) => {
+  renderPage(res, next, 'search-form', 'Search Records');
 });
 
 /**
  * POST /records/search - Execute search
  */
-recordsRouter.post('/search', (req, res) => {
+recordsRouter.post('/search', (req, res, next) => {
   const validation = validateSearchInput(req.body);
 
   if (!validation.valid) {
     res.status(400);
-    res.render('layout', {
-      title: 'Error',
-      body: res.render('error', {
-        errors: validation.errors,
-        backLink: '/records/search'
-      }, (err, html) => html || '')
+    renderPage(res, next, 'error', 'Error', {
+      errors: validation.errors,
+      backLink: '/records/search'
     });
     return;
   }
@@ -99,41 +88,32 @@ recordsRouter.post('/search', (req, res) => {
     results = store.findByNameSubstring(req.body.nameSubstring.trim());
   }
 
-  res.render('layout', {
-    title: 'Search Results',
-    body: res.render('search-results', {
-      results,
-      birthplaceNames: BIRTHPLACE_CODES
-    }, (err, html) => html || '')
+  renderPage(res, next, 'search-results', 'Search Results', {
+    results,
+    birthplaceNames: BIRTHPLACE_CODES
   });
 });
 
 /**
  * GET /records/:documentNumber - Show record detail
  */
-recordsRouter.get('/:documentNumber', (req, res) => {
+recordsRouter.get('/:documentNumber', (req, res, next) => {
   const record = store.findByDocumentNumber(req.params.documentNumber);
 
   if (!record) {
     res.status(404);
-    res.render('layout', {
-      title: 'Not Found',
-      body: res.render('error', {
-        errors: [],
-        message: `Record with document number "${req.params.documentNumber}" not found.`,
-        backLink: '/records/search'
-      }, (err, html) => html || '')
+    renderPage(res, next, 'error', 'Not Found', {
+      errors: [],
+      message: `Record with document number "${req.params.documentNumber}" not found.`,
+      backLink: '/records/search'
     });
     return;
   }
 
   const birthplaceName = BIRTHPLACE_CODES[record.birthplace as keyof typeof BIRTHPLACE_CODES] || record.birthplace;
 
-  res.render('layout', {
-    title: `Record ${record.documentNumber}`,
-    body: res.render('record-detail', {
-      record,
-      birthplaceName
-    }, (err, html) => html || '')
+  renderPage(res, next, 'record-detail', `Record ${record.documentNumber}`, {
+    record,
+    birthplaceName
   });
 });
