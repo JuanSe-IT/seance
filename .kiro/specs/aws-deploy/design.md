@@ -56,6 +56,7 @@ Every resource carries the tags `Project=seance` and `Environment=demo` (stack-l
 | `InstanceType` | `t3.small` | Allowed: `t3.small`, `t4g.small` (arm64, only after the image is verified on arm64), `c7i-flex.large` (4 GB, only if measurements require it) |
 | `AlertEmail` | none (required) | Receives alarms and budget alerts; must be confirmed once by email |
 | `MonthlyBudgetUsd` | `25` | Expected gross cost is about 19-20 USD per month (t3.small about 15.20, Elastic IP about 3.65, EBS about 1.60) |
+| `VpcId` | none (required) | Default VPC of the Region, resolved by the deploy script; the instance uses its default subnet |
 | `CloudFrontPrefixListId` | none (required) | Resolved by the deploy script from the Region's `com.amazonaws.global.cloudfront.origin-facing` list |
 | `AmiParameter` | AL2023 x86_64 SSM path | The deploy script passes the arm64 path when `t4g.small` is chosen |
 

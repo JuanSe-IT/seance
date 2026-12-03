@@ -10,7 +10,7 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
   - The container image's move to `node:24-slim` (OQ-2) is a change to the `Dockerfile` and must land before task 5
   - _Requirements: NFR-4 (D-10)_
 
-- [ ] 2. CloudFormation template
+- [x] 2. CloudFormation template
   - `deploy/aws/template.yaml` with the resources, parameters, tags, `DeletionPolicy` and outputs in design.md (bucket, role, log group, security group with prefix list, instance with `standard` credits and IMDSv2 hop limit 1, Elastic IP, SNS topic, recover and reboot alarms, CloudFront distribution, budget with `IncludeCredit: false`)
   - `cfn-lint` reports zero errors (Property 1)
   - _Requirements: FR-1, FR-2, FR-4.3, FR-5, NFR-1_

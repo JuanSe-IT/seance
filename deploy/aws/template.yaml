@@ -1,0 +1,372 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Seance public demo: one EC2 instance running the app container behind a
+  CloudFront distribution (HTTPS), with self-healing alarms and a cost budget.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t4g.small, c7i-flex.large]
+    Description: 2 GB burstable by default; c7i-flex.large (4 GB) only if measurements require it.
+  AmiParameter:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Public SSM parameter of the Amazon Linux 2023 AMI (use the arm64 path with t4g.small).
+  AlertEmail:
+    Type: String
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    ConstraintDescription: Must be an email address.
+    Description: Receives alarm and budget notifications. Passed at deploy time, never committed.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 25
+    MinValue: 5
+    MaxValue: 100
+    Description: Monthly gross cost budget in USD (credits excluded).
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: Default VPC of the Region (resolved by the deploy script); the instance launches in its default subnet.
+  CloudFrontPrefixListId:
+    Type: String
+    AllowedPattern: "^pl-[0-9a-f]+$"
+    Description: ID of the Region's com.amazonaws.global.cloudfront.origin-facing managed prefix list (resolved by the deploy script).
+
+Conditions:
+  IsBurstable: !Not [!Equals [!Ref InstanceType, c7i-flex.large]]
+  IsUsEast1: !Equals [!Ref "AWS::Region", us-east-1]
+
+Resources:
+  SourceBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-bundles
+            Status: Enabled
+            Prefix: bundles/
+            ExpirationInDays: 7
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  SourceBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Delete
+    Properties:
+      Bucket: !Ref SourceBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt SourceBucket.Arn
+              - !Sub "${SourceBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/seance/${AWS::StackName}/app"
+      RetentionInDays: 14
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Delete
+    Properties:
+      Description: Seance demo instance (SSM management, read its bundles, write its logs).
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: seance-instance
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ReadBundles
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${SourceBucket.Arn}/bundles/*"
+              - Sid: WriteAppLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AppLogGroup}:*"
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    DeletionPolicy: Delete
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    DeletionPolicy: Delete
+    Properties:
+      GroupDescription: Seance demo instance - HTTP from CloudFront only, no SSH.
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - Description: HTTP from CloudFront origin-facing ranges
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontPrefixListId
+      SecurityGroupEgress:
+        - Description: HTTPS for packages, images, S3, SSM and CloudWatch
+          IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+        - Description: HTTP for package mirrors
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  InstanceLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    DeletionPolicy: Delete
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref AmiParameter
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile:
+          Arn: !GetAtt InstanceProfile.Arn
+        SecurityGroupIds: [!GetAtt InstanceSecurityGroup.GroupId]
+        CreditSpecification: !If
+          - IsBurstable
+          - CpuCredits: standard
+          - !Ref "AWS::NoValue"
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+          InstanceMetadataTags: disabled
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeType: gp3
+              VolumeSize: 20
+              Encrypted: true
+              DeleteOnTermination: true
+        TagSpecifications:
+          - ResourceType: volume
+            Tags:
+              - { Key: Project, Value: seance }
+              - { Key: Environment, Value: demo }
+        UserData:
+          Fn::Base64: |
+            #!/bin/bash
+            # Minimal bootstrap. Everything else is applied by deploy/aws/host/install.sh
+            # when a source bundle is deployed through SSM Run Command.
+            set -euo pipefail
+            dnf install -y docker
+            systemctl enable --now docker
+            mkdir -p /opt/seance
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags:
+            - { Key: Project, Value: seance }
+            - { Key: Environment, Value: demo }
+
+  Instance:
+    Type: AWS::EC2::Instance
+    DeletionPolicy: Delete
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref InstanceLaunchTemplate
+        Version: !GetAtt InstanceLaunchTemplate.LatestVersionNumber
+      Tags:
+        - { Key: Name, Value: !Sub "${AWS::StackName}-app" }
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    DeletionPolicy: Delete
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  ElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    DeletionPolicy: Delete
+    Properties:
+      AllocationId: !GetAtt ElasticIp.AllocationId
+      InstanceId: !Ref Instance
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    DeletionPolicy: Delete
+    Properties:
+      DisplayName: Seance demo alerts
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    DeletionPolicy: Delete
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  SystemRecoverAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Delete
+    Properties:
+      AlarmDescription: Host failure - recover the instance (same ID, IP and volume).
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_System
+      Dimensions:
+        - { Name: InstanceId, Value: !Ref Instance }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Sub "arn:${AWS::Partition}:automate:${AWS::Region}:ec2:recover"
+        - !Ref AlertTopic
+
+  InstanceRebootAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Delete
+    Properties:
+      AlarmDescription: Guest OS not responding - reboot the instance.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_Instance
+      Dimensions:
+        - { Name: InstanceId, Value: !Ref Instance }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions:
+        - !Sub "arn:${AWS::Partition}:automate:${AWS::Region}:ec2:reboot"
+        - !Ref AlertTopic
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    DeletionPolicy: Delete
+    DependsOn: ElasticIpAssociation
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Seance public demo
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_All
+        Origins:
+          - Id: app-origin
+            DomainName: !Join
+              - ""
+              - - "ec2-"
+                - !Join ["-", !Split [".", !Ref ElasticIp]]
+                - !If [IsUsEast1, ".compute-1.amazonaws.com", !Sub ".${AWS::Region}.compute.amazonaws.com"]
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: http-only
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: app-origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+          Compress: false
+          # Managed-CachingDisabled
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          # Managed-AllViewerExceptHostHeader
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+  CostBudget:
+    Type: AWS::Budgets::Budget
+    DeletionPolicy: Delete
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly-gross"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+      ResourceTags:
+        - { Key: Project, Value: seance }
+        - { Key: Environment, Value: demo }
+
+Outputs:
+  PublicUrl:
+    Description: Public HTTPS URL of the demo.
+    Value: !Sub "https://${Distribution.DomainName}"
+  InstanceId:
+    Description: EC2 instance (use SSM Session Manager for shell access).
+    Value: !Ref Instance
+  SourceBucketName:
+    Description: Private bucket that holds source bundles.
+    Value: !Ref SourceBucket
+  AppLogGroupName:
+    Description: CloudWatch Logs group of the app container.
+    Value: !Ref AppLogGroup
