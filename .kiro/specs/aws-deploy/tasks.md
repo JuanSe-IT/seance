@@ -36,7 +36,7 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
   - Add `maxRecords` to `InMemoryStore` (constructor option; `SEANCE_MAX_RECORDS`, default 1000) with eviction of the oldest created record; seed records are never evicted
   - Keep insertion order explicit (do not rely on incidental `Map` behavior after status updates)
   - Example tests: cap reached, seed survives, evicted record no longer found
-  - Property 8 (fast-check) in `store.pbt.test.ts`
+  - Property 8 (fast-check) in `test/hardening.pbt.test.ts`
   - Done before the public stack, so the public URL never runs with an unbounded store
   - In the same change: the store returns copies; repeated form or query fields are coerced at the HTTP boundary (a repeated field behaves like a missing one, never a 500; property test through HTTP); `trust proxy` = 1 when `SEANCE_TRUST_PROXY=1` (test with a forged `X-Forwarded-For`); 403 without the origin secret when `SEANCE_ORIGIN_SECRET` is set; `nosniff`, `no-referrer`, no `X-Powered-By`
   - _Requirements: FR-8.1, FR-4.5_
@@ -47,11 +47,11 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
 
 ## Hardening (after the public URL is live)
 
-- [ ] 8. Per-IP rate limit and request limits
+- [x] 8. Per-IP rate limit and request limits
   - New module `apps/legacy/src/http/rate-limit.ts`: fixed-window limiter with injected clock, separate POST/GET limits, bounded IP table (10,000, oldest dropped), 429 page with `Retry-After`
   - `trust proxy` only when `SEANCE_TRUST_PROXY=1`; body limit 16 KB; `requestTimeout` 30 s, `headersTimeout` 15 s
   - Example tests through the HTTP routes (429 after the limit, other IP unaffected)
-  - Property 9 (fast-check) against the limiter module
+  - Property 9 (fast-check) against the limiter module, in `test/rate-limit.pbt.test.ts`; enabled by `SEANCE_RATE_LIMIT=1`; `/healthz` exempt; fail-closed origin secret with `SEANCE_REQUIRE_ORIGIN_SECRET=1`
   - _Requirements: FR-8.2, FR-8.3, FR-8.4, FR-8.5, FR-4.5_
 
 - [ ] 9. Self-healing and idempotence checks

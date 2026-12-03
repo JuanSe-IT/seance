@@ -67,8 +67,10 @@ The same container image serves the legacy app (Phase 1) and later the dashboard
 - FR-8.1: The number of created records is capped (`SEANCE_MAX_RECORDS`, default 1000). When the cap is reached, the oldest created record is evicted. Seed records are never evicted, and the newest record is always findable.
 - FR-8.2: Requests are rate limited per client IP (defaults: 30 POST and 300 GET per minute). Over the limit, the app answers 429 with `Retry-After`. The limiter tracks at most 10,000 IPs.
 - FR-8.3: The client IP is taken from the front door's forwarding header only when `SEANCE_TRUST_PROXY=1`, trusting exactly one proxy hop, so a forged forwarding header cannot change it.
-- FR-8.4: Request bodies are limited to 16 KB; request and header timeouts are 30 s and 15 s.
-- FR-8.5: With the new variables unset, behavior and existing tests are unchanged, except that the record cap and rate limit apply with their defaults.
+- FR-8.4: Request bodies are limited to 16 KB (413 above it); request and header timeouts are 30 s and 15 s.
+- FR-8.8: `GET /healthz` answers 200 `ok` with no data. It is exempt from the origin secret check and the rate limit, so local health checks never need the secret.
+- FR-8.9: With `SEANCE_REQUIRE_ORIGIN_SECRET=1` (set on the public deployment), the app refuses to start unless `SEANCE_ORIGIN_SECRET` has at least 32 characters, so a missing secret can never leave the app open.
+- FR-8.5: With the new variables unset, behavior and existing tests are unchanged, except that the record cap applies with its default. The rate limit is enabled with `SEANCE_RATE_LIMIT=1` (set on the public deployment), because every test request comes from one address.
 - FR-8.6: A form or query field sent several times is treated as missing: the request gets the same response as without that field, never a 500.
 - FR-8.7: The store returns copies of records, so no caller can change stored or seed records through a returned object.
 

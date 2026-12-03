@@ -105,7 +105,10 @@ A public, free demo must not be easy to take down, even by accident. These chang
 - **Rate limit:** an in-memory fixed-window limiter (about 40 lines, no dependency) keyed by client IP. Defaults: 30 POST requests and 300 GET requests per minute per IP. Over the limit, the app answers 429 with a plain error page and a `Retry-After` header. Expired windows are swept so the limiter's own memory stays bounded (at most 10,000 tracked IPs; the oldest are dropped first).
 - **Client IP:** `trust proxy` is enabled only when `SEANCE_TRUST_PROXY=1`, which the systemd unit sets. Behind CloudFront, Express then takes the IP that CloudFront appends to `X-Forwarded-For`. Exactly one proxy hop is trusted (`trust proxy` = 1), never `true`, so a forged left-most `X-Forwarded-For` entry cannot change the client IP. This is safe because only CloudFront can reach the app.
 - **Origin secret:** when `SEANCE_ORIGIN_SECRET` is set, every request without a matching `X-Seance-Origin` header gets 403. This blocks requests that reach the instance through some other CloudFront distribution.
-- **Request limits:** `express.urlencoded({ limit: '16kb' })`; `server.requestTimeout = 30000` and `server.headersTimeout = 15000`.
+- **Request limits:** `express.urlencoded({ limit: '16kb' })` (413 above it, rendered by the error handler as a client error, not a 500); `server.requestTimeout = 30000` and `server.headersTimeout = 15000`.
+- **Health route:** `GET /healthz` answers 200 `ok` with no data. It is mounted before the origin secret check and the rate limiter, so the Docker health check, `deploy.sh` and the watchdog never need the secret and no secret appears on a command line.
+- **Fail-closed secret:** the unit sets `SEANCE_REQUIRE_ORIGIN_SECRET=1`; the app then refuses to start unless `SEANCE_ORIGIN_SECRET` has at least 32 characters. An empty `/etc/seance/app.env` stops the app instead of leaving it open.
+- **Rate limit switch:** the limiter runs only with `SEANCE_RATE_LIMIT=1`, which the unit sets. Tests and local runs leave it off because all their requests come from one address.
 
 ### 4. Phase 2 runtime limits (constraints on the MCP runtime, verified when it exists)
 - At most 2 concurrent browser executions; further calls wait in a queue of at most 10. Beyond that, the call fails fast with a typed `BUSY` error instead of exhausting memory.
@@ -224,6 +227,7 @@ For any limit `l` in 1..10 and any interleaving of requests from up to 5 IPs wit
 - CloudFront to origin is plain HTTP inside AWS's network over the public internet. This is accepted because all data is fictional and there are no credentials in transit. Phase 2's fallback (TLS on the instance) would also close this gap.
 - `SEANCE_ENABLE_RESET` is never set on the instance. Property 5 checks it on every smoke run.
 - The alert email and the account ID exist only as deploy-time parameters and AWS-side state, never in tracked files.
+- The origin secret is stored as a plain `String` SSM parameter and as a CloudFront header value, so anyone in the account with `ssm:GetParameter` or `cloudfront:GetDistribution` can read it. AWS's reference pattern keeps it in Secrets Manager with rotation. For a single-account demo with fictional data, the plain parameter is an accepted trade-off: no extra service and no rotation code. The secret only proves that a request came through this distribution, and it protects no data.
 
 ## Traceability
 
