@@ -16,29 +16,27 @@ export interface ValidationResult {
 }
 
 /**
- * Parse a date string in dd/mm/yyyy format
- * @returns Date object if valid, null otherwise
+ * Parse a date string in strict dd/mm/yyyy format.
+ * Uses UTC arithmetic so the result does not depend on the machine's time zone.
+ * @returns Date at 00:00 UTC if the string is a real calendar date, null otherwise
  */
 export function parseDateDDMMYYYY(dateStr: string): Date | null {
-  if (!dateStr) return null;
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateStr ?? '');
+  if (!match) return null;
 
-  const parts = dateStr.split('/');
-  if (parts.length !== 3) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
 
-  const day = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10);
-  const year = parseInt(parts[2], 10);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC maps years 0-99 to 1900-1999; setUTCFullYear keeps the real year
+  date.setUTCFullYear(year);
 
-  if (isNaN(day) || isNaN(month) || isNaN(year)) return null;
-
-  // Create date (month is 0-indexed in JavaScript)
-  const date = new Date(year, month - 1, day);
-
-  // Verify the date components match (catches impossible dates like 31/02)
+  // Components must round-trip (catches impossible dates like 31/02)
   if (
-    date.getDate() !== day ||
-    date.getMonth() !== month - 1 ||
-    date.getFullYear() !== year
+    date.getUTCDate() !== day ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCFullYear() !== year
   ) {
     return null;
   }
@@ -47,15 +45,24 @@ export function parseDateDDMMYYYY(dateStr: string): Date | null {
 }
 
 /**
+ * Full names: Unicode letters, spaces, hyphens and apostrophes.
+ */
+const FULL_NAME_PATTERN = /^[\p{L} '’-]+$/u;
+
+const MIN_BIRTH_DATE = Date.UTC(1900, 0, 1);
+/**
  * Validate create record form input
  */
-export function validateCreateInput(data: {
-  documentNumber?: string;
-  fullName?: string;
-  birthDate?: string;
-  birthplace?: string;
-  status?: string;
-}): ValidationResult {
+export function validateCreateInput(
+  data: {
+    documentNumber?: string;
+    fullName?: string;
+    birthDate?: string;
+    birthplace?: string;
+    status?: string;
+  },
+  now: Date = new Date()
+): ValidationResult {
   const errors: ValidationError[] = [];
 
   // Document number validation
@@ -73,8 +80,13 @@ export function validateCreateInput(data: {
     errors.push({ field: 'fullName', message: 'Full name is required' });
   } else if (data.fullName.trim().length < 2) {
     errors.push({ field: 'fullName', message: 'Full name must be at least 2 characters' });
-  } else if (data.fullName.length > 100) {
+  } else if (data.fullName.trim().length > 100) {
     errors.push({ field: 'fullName', message: 'Full name must not exceed 100 characters' });
+  } else if (!FULL_NAME_PATTERN.test(data.fullName.trim())) {
+    errors.push({
+      field: 'fullName',
+      message: 'Full name may contain only letters, spaces, hyphens and apostrophes'
+    });
   }
 
   // Birth date validation
@@ -88,16 +100,14 @@ export function validateCreateInput(data: {
         message: 'Birth date must be in format dd/mm/yyyy and be a valid date' 
       });
     } else {
-      const minDate = new Date('1900-01-01');
-      const today = new Date();
-      today.setHours(23, 59, 59, 999); // End of today
+      const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
-      if (date < minDate) {
+      if (date.getTime() < MIN_BIRTH_DATE) {
         errors.push({ 
           field: 'birthDate', 
           message: 'Birth date must be on or after 01/01/1900' 
         });
-      } else if (date > today) {
+      } else if (date.getTime() > todayUtc) {
         errors.push({ 
           field: 'birthDate', 
           message: 'Birth date cannot be in the future' 

@@ -3,7 +3,7 @@
  * Fixed records for deterministic testing.
  */
 
-export interface Record {
+export interface CivilRecord {
   documentNumber: string;
   fullName: string;
   birthDate: string; // format dd/mm/yyyy
@@ -11,6 +11,11 @@ export interface Record {
   status: 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED';
   createdAt: string; // ISO 8601
 }
+
+/**
+ * Creation timestamp shared by every seed record, so a reset is reproducible.
+ */
+export const SEED_CREATED_AT = '2000-01-01T00:00:00.000Z';
 
 /**
  * Birthplace coded values (Spanish-style for realism)
@@ -38,7 +43,7 @@ export const STATUS_VALUES = ['ACTIVE', 'SUSPENDED', 'ARCHIVED'] as const;
  * - Name patterns for substring search testing
  * - Birth dates spanning 1955-1992
  */
-export const SEED_RECORDS: Omit<Record, 'createdAt'>[] = [
+export const SEED_RECORDS: Omit<CivilRecord, 'createdAt'>[] = [
   {
     documentNumber: 'DOC001',
     fullName: 'María González',

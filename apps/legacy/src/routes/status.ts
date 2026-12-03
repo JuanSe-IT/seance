@@ -5,6 +5,7 @@
 import { Router } from 'express';
 import type { NextFunction, Response } from 'express';
 import { store } from '../store/store.js';
+import { isStoreError } from '../store/errors.js';
 import { validateStatusChange } from '../validation/validators.js';
 import { renderPage } from './render-page.js';
 
@@ -98,11 +99,15 @@ statusRouter.post('/:documentNumber/change-status/confirm', (req, res, next) => 
     store.updateStatus(req.params.documentNumber, req.body.newStatus);
     res.redirect(`/records/${encodeURIComponent(req.params.documentNumber)}`);
   } catch (error) {
+    if (!isStoreError(error, 'RECORD_NOT_FOUND')) {
+      next(error);
+      return;
+    }
     res.status(404);
     renderPage(res, next, 'error', 'Error', {
       errors: [],
-      message: error instanceof Error ? error.message : 'Failed to update status',
-      backLink: `/records/${encodeURIComponent(req.params.documentNumber)}`
+      message: error.message,
+      backLink: '/records/search'
     });
   }
 });

@@ -3,8 +3,54 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { store } from '../src/store/store.js';
-import { SEED_RECORDS } from '../src/store/seed-data.js';
+import { InMemoryStore, store } from '../src/store/store.js';
+import { StoreError } from '../src/store/errors.js';
+import { SEED_CREATED_AT, SEED_RECORDS } from '../src/store/seed-data.js';
+
+describe('InMemoryStore determinism and typed errors', () => {
+  const input = {
+    documentNumber: 'CLK-1',
+    fullName: 'Clock Test',
+    birthDate: '01/01/2000',
+    birthplace: '01',
+    status: 'ACTIVE' as const
+  };
+
+  it('takes createdAt from the injected clock', () => {
+    const fixed = new InMemoryStore(() => new Date('2024-05-06T07:08:09.000Z'));
+    expect(fixed.create(input).createdAt).toBe('2024-05-06T07:08:09.000Z');
+  });
+
+  it('gives every seed record the fixed seed timestamp, before and after reset', () => {
+    const fresh = new InMemoryStore(() => new Date('2030-01-01T00:00:00.000Z'));
+    expect(fresh.getAll().every(r => r.createdAt === SEED_CREATED_AT)).toBe(true);
+    fresh.create(input);
+    fresh.reset();
+    expect(fresh.getAll()).toHaveLength(SEED_RECORDS.length);
+    expect(fresh.getAll().every(r => r.createdAt === SEED_CREATED_AT)).toBe(true);
+  });
+
+  it('raises DUPLICATE_DOCUMENT_NUMBER for a duplicate', () => {
+    store.reset();
+    try {
+      store.create({ ...input, documentNumber: 'DOC001' });
+      expect.unreachable('create should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(StoreError);
+      expect((error as StoreError).code).toBe('DUPLICATE_DOCUMENT_NUMBER');
+    }
+  });
+
+  it('raises RECORD_NOT_FOUND when updating a missing record', () => {
+    try {
+      store.updateStatus('MISSING', 'ARCHIVED');
+      expect.unreachable('updateStatus should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(StoreError);
+      expect((error as StoreError).code).toBe('RECORD_NOT_FOUND');
+    }
+  });
+});
 
 describe('InMemoryStore', () => {
   beforeEach(() => {

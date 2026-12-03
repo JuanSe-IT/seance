@@ -7,6 +7,7 @@
 
 import { Router } from 'express';
 import { store } from '../store/store.js';
+import { isStoreError } from '../store/errors.js';
 import { BIRTHPLACE_CODES } from '../store/seed-data.js';
 import { validateCreateInput, validateSearchInput } from '../validation/validators.js';
 import { renderPage } from './render-page.js';
@@ -47,10 +48,14 @@ recordsRouter.post('/create', (req, res, next) => {
 
     res.redirect(`/records/${encodeURIComponent(record.documentNumber)}`);
   } catch (error) {
+    if (!isStoreError(error, 'DUPLICATE_DOCUMENT_NUMBER')) {
+      next(error);
+      return;
+    }
     res.status(409);
     renderPage(res, next, 'error', 'Error', {
       errors: [],
-      message: error instanceof Error ? error.message : 'Failed to create record',
+      message: error.message,
       values: req.body,
       backLink: '/records/create'
     });

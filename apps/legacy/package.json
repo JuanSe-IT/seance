@@ -11,6 +11,7 @@
     "test:watch": "vitest --globals",
     "test:pbt": "vitest run --globals --testNamePattern=\"pbt\"",
     "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
     "lint": "echo 'Lint not configured yet'"
   },
   "dependencies": {
