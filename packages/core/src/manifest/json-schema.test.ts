@@ -21,13 +21,13 @@ describe('emitted manifest JSON Schema', () => {
   });
 
   it('compiles under an independent validator and accepts the reference manifest', () => {
-    const ajv = new Ajv2020({ strict: false });
+    const ajv = new Ajv2020({ strict: false, logger: false });
     const validate = ajv.compile(spiritManifestJsonSchema());
     expect(validate(referenceManifest())).toBe(true);
   });
 
   it('rejects an unknown key and a wrong version on structure alone', () => {
-    const validate = new Ajv2020({ strict: false }).compile(spiritManifestJsonSchema());
+    const validate = new Ajv2020({ strict: false, logger: false }).compile(spiritManifestJsonSchema());
     const withExtra = referenceManifest();
     withExtra.extra = true;
     expect(validate(withExtra)).toBe(false);
@@ -37,7 +37,7 @@ describe('emitted manifest JSON Schema', () => {
   });
 
   describe('documented limits: rules the emitted schema cannot express', () => {
-    const validate = new Ajv2020({ strict: false }).compile(spiritManifestJsonSchema());
+    const validate = new Ajv2020({ strict: false, logger: false }).compile(spiritManifestJsonSchema());
 
     it('duplicate tool names pass the JSON Schema but fail validateManifest', () => {
       const manifest = referenceManifest();
