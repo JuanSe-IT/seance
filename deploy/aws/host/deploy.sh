@@ -29,13 +29,11 @@ trap 'rm -f "$LOCK_FILE"' EXIT
 
 image_exists() { docker image inspect "$1" > /dev/null 2>&1; }
 
-origin_secret() { sed -n 's/^SEANCE_ORIGIN_SECRET=//p' "$APP_ENV"; }
-
+# /healthz needs no origin secret, so no secret ever appears on a command line.
 healthy() {
-  local give_up_at=$((SECONDS + HEALTH_TIMEOUT_S)) secret
-  secret=$(origin_secret)
+  local give_up_at=$((SECONDS + HEALTH_TIMEOUT_S))
   while (( SECONDS < give_up_at )); do
-    if curl -fsS --max-time 5 -o /dev/null -H "X-Seance-Origin: $secret" http://127.0.0.1/; then
+    if curl -fsS --max-time 5 -o /dev/null http://127.0.0.1/healthz; then
       return 0
     fi
     sleep 3

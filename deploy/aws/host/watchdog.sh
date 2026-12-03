@@ -5,11 +5,14 @@ set -uo pipefail
 
 readonly STATE_FILE=/run/seance-watchdog.failures
 readonly LOCK_FILE=/run/seance-deploy.lock
-readonly APP_ENV=/etc/seance/app.env
+readonly LOCK_MAX_AGE_MIN=15
 readonly MAX_FAILURES=3
 
-# A deploy restarts the app on purpose and runs its own health check.
-[[ -e "$LOCK_FILE" ]] && exit 0
+# A deploy restarts the app on purpose and runs its own health check. A lock older
+# than 15 minutes is stale (the deploy was killed) and is ignored.
+if [[ -n $(find "$LOCK_FILE" -mmin -"$LOCK_MAX_AGE_MIN" 2> /dev/null) ]]; then
+  exit 0
+fi
 # Nothing to watch before the first release is deployed.
 docker image inspect seance:current > /dev/null 2>&1 || exit 0
 
@@ -18,8 +21,7 @@ if [[ -f "$STATE_FILE" ]]; then
   failures=$(cat "$STATE_FILE")
 fi
 
-secret=$(sed -n 's/^SEANCE_ORIGIN_SECRET=//p' "$APP_ENV" 2> /dev/null)
-if curl -fsS --max-time 10 -o /dev/null -H "X-Seance-Origin: $secret" http://127.0.0.1/; then
+if curl -fsS --max-time 10 -o /dev/null http://127.0.0.1/healthz; then
   echo 0 > "$STATE_FILE"
   exit 0
 fi
