@@ -1,0 +1,52 @@
+<h2>Create New Record</h2>
+
+<form action="/records/create" method="POST">
+  <table border="0" cellpadding="5">
+    <tr>
+      <td><label for="documentNumber">Document Number: <span class="required">*</span></label></td>
+      <td><input type="text" id="documentNumber" name="documentNumber" size="20" required></td>
+    </tr>
+    <tr>
+      <td><label for="fullName">Full Name: <span class="required">*</span></label></td>
+      <td><input type="text" id="fullName" name="fullName" size="40" required></td>
+    </tr>
+    <tr>
+      <td><label for="birthDate">Birth Date (dd/mm/yyyy): <span class="required">*</span></label></td>
+      <td><input type="text" id="birthDate" name="birthDate" placeholder="dd/mm/yyyy" size="15" required></td>
+    </tr>
+    <tr>
+      <td><label for="birthplace">Birthplace: <span class="required">*</span></label></td>
+      <td>
+        <select id="birthplace" name="birthplace" required>
+          <option value="">-- Select --</option>
+          <option value="01">Bogotá D.C.</option>
+          <option value="02">Atlántico</option>
+          <option value="03">Antioquia</option>
+          <option value="04">Valle del Cauca</option>
+          <option value="05">Cundinamarca</option>
+          <option value="06">Santander</option>
+          <option value="07">Otro Departamento</option>
+        </select>
+      </td>
+    </tr>
+    <tr>
+      <td><label for="status">Initial Status: <span class="required">*</span></label></td>
+      <td>
+        <select id="status" name="status" required>
+          <option value="">-- Select --</option>
+          <option value="ACTIVE">ACTIVE</option>
+          <option value="SUSPENDED">SUSPENDED</option>
+          <option value="ARCHIVED">ARCHIVED</option>
+        </select>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" class="button-row">
+        <input type="submit" value="Create Record">
+        <a href="/"><button type="button">Cancel</button></a>
+      </td>
+    </tr>
+  </table>
+</form>
+
+<p><span class="required">*</span> Required fields</p>

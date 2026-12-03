@@ -1,0 +1,26 @@
+<h2>Change Record Status</h2>
+
+<p><strong>Document:</strong> <%= record.documentNumber %> - <%= record.fullName %></p>
+<p><strong>Current Status:</strong> <%= record.status %></p>
+
+<form action="/records/<%= record.documentNumber %>/change-status" method="POST">
+  <table border="0" cellpadding="5">
+    <tr>
+      <td><label for="newStatus">New Status: <span class="required">*</span></label></td>
+      <td>
+        <select id="newStatus" name="newStatus" required>
+          <option value="">-- Select --</option>
+          <option value="ACTIVE" <%= record.status === 'ACTIVE' ? 'selected' : '' %>>ACTIVE</option>
+          <option value="SUSPENDED" <%= record.status === 'SUSPENDED' ? 'selected' : '' %>>SUSPENDED</option>
+          <option value="ARCHIVED" <%= record.status === 'ARCHIVED' ? 'selected' : '' %>>ARCHIVED</option>
+        </select>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" class="button-row">
+        <input type="submit" value="Continue">
+        <a href="/records/<%= record.documentNumber %>"><button type="button">Cancel</button></a>
+      </td>
+    </tr>
+  </table>
+</form>

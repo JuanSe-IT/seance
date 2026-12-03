@@ -1,0 +1,15 @@
+<h2>Confirm Status Change</h2>
+
+<p><strong>Document:</strong> <%= record.documentNumber %> - <%= record.fullName %></p>
+
+<div class="confirm-box">
+  <p><strong>Current Status:</strong> <%= record.status %></p>
+  <p><strong>New Status:</strong> <%= newStatus %></p>
+  <p>Are you sure you want to change the status?</p>
+</div>
+
+<form action="/records/<%= record.documentNumber %>/change-status/confirm" method="POST">
+  <input type="hidden" name="newStatus" value="<%= newStatus %>">
+  <input type="submit" value="Confirm Change">
+  <a href="/records/<%= record.documentNumber %>"><button type="button">Cancel</button></a>
+</form>

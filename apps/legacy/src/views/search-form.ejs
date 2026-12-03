@@ -1,0 +1,22 @@
+<h2>Search Records</h2>
+
+<p>Enter search criteria (at least one field required):</p>
+
+<form action="/records/search" method="POST">
+  <table border="0" cellpadding="5">
+    <tr>
+      <td><label for="documentNumber">Document Number:</label></td>
+      <td><input type="text" id="documentNumber" name="documentNumber" size="20"></td>
+    </tr>
+    <tr>
+      <td><label for="nameSubstring">Name (substring):</label></td>
+      <td><input type="text" id="nameSubstring" name="nameSubstring" size="40"></td>
+    </tr>
+    <tr>
+      <td colspan="2" class="button-row">
+        <input type="submit" value="Search">
+        <a href="/"><button type="button">Cancel</button></a>
+      </td>
+    </tr>
+  </table>
+</form>

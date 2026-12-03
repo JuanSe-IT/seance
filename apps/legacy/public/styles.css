@@ -1,0 +1,154 @@
+/**
+ * Legacy 1990s-style CSS for Registro Civil 1999
+ * Intentionally retro aesthetic with table-based layout support
+ */
+
+body {
+  margin: 0;
+  padding: 20px;
+  background-color: #C0C0C0;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px;
+}
+
+/* Beveled button style */
+button, input[type="submit"] {
+  background-color: #E0E0E0;
+  border: 2px outset #FFFFFF;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-family: Arial, sans-serif;
+}
+
+button:active, input[type="submit"]:active {
+  border-style: inset;
+}
+
+/* Form inputs */
+input[type="text"], select {
+  border: 2px inset #808080;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-family: Arial, sans-serif;
+  background-color: #FFFFFF;
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+}
+
+th {
+  background-color: #000080;
+  color: #FFFFFF;
+  padding: 4px 8px;
+  text-align: left;
+  font-weight: bold;
+  font-size: 11px;
+}
+
+td {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+/* Links */
+a {
+  color: #0000FF;
+  text-decoration: underline;
+}
+
+a:visited {
+  color: #800080;
+}
+
+a:hover {
+  color: #FF0000;
+}
+
+/* Form labels */
+label {
+  font-size: 11px;
+  font-weight: normal;
+}
+
+.required {
+  color: #FF0000;
+  font-weight: bold;
+}
+
+/* Error messages */
+.error-container {
+  background-color: #FFCCCC;
+  border: 2px solid #CC0000;
+  padding: 10px;
+  margin: 10px 0;
+}
+
+.error-heading {
+  color: #CC0000;
+  font-weight: bold;
+  font-size: 14px;
+  margin: 0 0 10px 0;
+}
+
+.error-list {
+  margin: 5px 0 5px 20px;
+  color: #000000;
+}
+
+/* Results table */
+.results-table {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid #808080;
+  background-color: #FFFFFF;
+}
+
+.results-table th {
+  border-bottom: 2px solid #000080;
+}
+
+.results-table td {
+  border-bottom: 1px solid #C0C0C0;
+}
+
+.results-table tr:hover {
+  background-color: #E0E0FF;
+}
+
+/* No results message */
+.no-results {
+  padding: 20px;
+  text-align: center;
+  font-style: italic;
+  color: #808080;
+}
+
+/* Confirmation box */
+.confirm-box {
+  background-color: #FFFFCC;
+  border: 2px solid #CCCC00;
+  padding: 15px;
+  margin: 15px 0;
+}
+
+.confirm-box p {
+  margin: 5px 0;
+}
+
+/* Spacing utilities */
+.form-row {
+  margin: 8px 0;
+}
+
+.button-row {
+  margin-top: 15px;
+}
+
+/* Footer style */
+.footer {
+  font-size: 9px;
+  color: #404040;
+}

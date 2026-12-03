@@ -1,0 +1,26 @@
+{
+  "name": "seance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Séance - Turn legacy web applications into verified MCP servers",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "legacy",
+    "automation",
+    "playwright"
+  ],
+  "license": "MIT"
+}

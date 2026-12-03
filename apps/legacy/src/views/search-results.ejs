@@ -1,0 +1,37 @@
+<h2>Search Results</h2>
+
+<% if (results && results.length > 0) { %>
+  <table class="results-table" border="1" cellpadding="5" cellspacing="0">
+    <thead>
+      <tr>
+        <th>Document Number</th>
+        <th>Full Name</th>
+        <th>Birth Date</th>
+        <th>Birthplace</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% results.forEach(record => { %>
+        <tr>
+          <td><a href="/records/<%= record.documentNumber %>"><%= record.documentNumber %></a></td>
+          <td><%= record.fullName %></td>
+          <td><%= record.birthDate %></td>
+          <td><%= birthplaceNames[record.birthplace] || record.birthplace %></td>
+          <td><%= record.status %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  
+  <p>Found <%= results.length %> record(s).</p>
+<% } else { %>
+  <div class="no-results">
+    <p>No records found matching your search criteria.</p>
+  </div>
+<% } %>
+
+<p>
+  <a href="/records/search">← New Search</a> |
+  <a href="/">Home</a>
+</p>

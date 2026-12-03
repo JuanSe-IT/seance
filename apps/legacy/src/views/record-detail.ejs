@@ -1,0 +1,39 @@
+<h2>Record Detail</h2>
+
+<table border="1" cellpadding="5" cellspacing="0">
+  <tr>
+    <td><strong>Document Number:</strong></td>
+    <td><%= record.documentNumber %></td>
+  </tr>
+  <tr>
+    <td><strong>Full Name:</strong></td>
+    <td><%= record.fullName %></td>
+  </tr>
+  <tr>
+    <td><strong>Birth Date:</strong></td>
+    <td><%= record.birthDate %></td>
+  </tr>
+  <tr>
+    <td><strong>Birthplace:</strong></td>
+    <td><%= birthplaceName %></td>
+  </tr>
+  <tr>
+    <td><strong>Status:</strong></td>
+    <td><%= record.status %></td>
+  </tr>
+  <tr>
+    <td><strong>Created:</strong></td>
+    <td><%= new Date(record.createdAt).toLocaleString() %></td>
+  </tr>
+</table>
+
+<div class="button-row">
+  <a href="/records/<%= record.documentNumber %>/change-status">
+    <button type="button">Change Status</button>
+  </a>
+</div>
+
+<p>
+  <a href="/records/search">← Back to Search</a> |
+  <a href="/">Home</a>
+</p>
