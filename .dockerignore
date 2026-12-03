@@ -1,0 +1,9 @@
+# Send only what the image needs.
+*
+!package.json
+!package-lock.json
+!apps/legacy
+**/node_modules
+**/dist
+**/.env*
+**/*.log
