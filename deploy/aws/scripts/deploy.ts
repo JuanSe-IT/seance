@@ -15,10 +15,11 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   DEFAULT_REGION, OperatorError, PROJECT_TAGS, aws, awsJson, describeStack, log, main,
-  requireOutput, run, sleep, withJsonFile,
+  mustBeDeletedFirst, requireOutput, run, sleep, withJsonFile,
 } from './aws.ts';
 
 const TEMPLATE = 'deploy/aws/template.yaml';
+const CFN_LINT_VERSION = '1.61.0';
 const INSTANCE_TYPES = ['t3.small', 't4g.small', 'c7i-flex.large'];
 const SSM_TIMEOUT_S = 1800;
 
@@ -53,8 +54,8 @@ function resolveCommit(ref: string): string {
 }
 
 function lintTemplate(region: string): void {
-  log('== cfn-lint');
-  const result = run('uvx', ['cfn-lint', '--regions', region, '--', TEMPLATE]);
+  log(`== cfn-lint ${CFN_LINT_VERSION}`);
+  const result = run('uvx', ['--from', `cfn-lint==${CFN_LINT_VERSION}`, 'cfn-lint', '--regions', region, '--', TEMPLATE]);
   if (result.status !== 0) {
     throw new OperatorError('CHECK_FAILED', `cfn-lint reported problems:\n${result.stdout}${result.stderr}`);
   }
@@ -77,6 +78,13 @@ function lookupNetwork(region: string): { vpcId: string; prefixListId: string } 
 
 function deployStack(opts: ReturnType<typeof parseOptions>, commit: string): void {
   const existing = describeStack(opts.region, opts.stack);
+  if (existing && mustBeDeletedFirst(existing.status)) {
+    throw new OperatorError(
+      'CHECK_FAILED',
+      `stack ${opts.stack} is in state ${existing.status} and cannot be updated. ` +
+        `Run teardown first: node deploy/aws/scripts/teardown.ts --stack ${opts.stack} --yes --region ${opts.region}`,
+    );
+  }
   const network = lookupNetwork(opts.region);
   const params = [`VpcId=${network.vpcId}`, `CloudFrontPrefixListId=${network.prefixListId}`];
   if (opts.instanceType) params.push(`InstanceType=${opts.instanceType}`);

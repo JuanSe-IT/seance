@@ -72,20 +72,28 @@ export function withJsonFile<T>(value: unknown, use: (fileUrl: string) => T): T 
 
 interface StackDescription {
   Stacks: Array<{
+    StackId: string;
     StackStatus: string;
     Outputs?: Array<{ OutputKey: string; OutputValue: string }>;
+    Tags?: Array<{ Key: string; Value: string }>;
   }>;
 }
 
 export interface StackInfo {
+  /** Stack ARN. A deleted stack can still be described by this id (status DELETE_COMPLETE). */
+  id: string;
   status: string;
   outputs: Record<string, string>;
+  tags: Record<string, string>;
 }
 
-/** Returns the stack's status and outputs, or null if the stack does not exist. */
-export function describeStack(region: string, stackName: string): StackInfo | null {
+/**
+ * Returns the stack's status, outputs and tags, or null if the stack does not exist.
+ * Passing a stack id instead of a name also finds a stack that was deleted.
+ */
+export function describeStack(region: string, stackNameOrId: string): StackInfo | null {
   const result = run('aws', [
-    'cloudformation', 'describe-stacks', '--stack-name', stackName,
+    'cloudformation', 'describe-stacks', '--stack-name', stackNameOrId,
     '--region', region, '--output', 'json', '--no-cli-pager',
   ]);
   if (result.status !== 0) {
@@ -95,7 +103,17 @@ export function describeStack(region: string, stackName: string): StackInfo | nu
   const stack = (JSON.parse(result.stdout) as StackDescription).Stacks[0];
   const outputs: Record<string, string> = {};
   for (const o of stack.Outputs ?? []) outputs[o.OutputKey] = o.OutputValue;
-  return { status: stack.StackStatus, outputs };
+  const tags: Record<string, string> = {};
+  for (const t of stack.Tags ?? []) tags[t.Key] = t.Value;
+  return { id: stack.StackId, status: stack.StackStatus, outputs, tags };
+}
+
+/**
+ * A stack that cannot be updated in place: the only way forward is to delete it.
+ * ROLLBACK_COMPLETE (failed create) and every *_FAILED status end up here.
+ */
+export function mustBeDeletedFirst(status: string): boolean {
+  return status === 'ROLLBACK_COMPLETE' || status.endsWith('_FAILED');
 }
 
 export function requireOutput(info: StackInfo, key: string): string {
