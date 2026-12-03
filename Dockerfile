@@ -1,5 +1,5 @@
 # Registro Civil 1999 (legacy demo app)
-FROM node:20-slim
+FROM node:24-slim
 
 ENV NODE_ENV=production \
     PORT=3000
@@ -19,4 +19,7 @@ COPY apps/legacy apps/legacy
 USER node
 EXPOSE 3000
 WORKDIR /app/apps/legacy
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://localhost:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
 CMD ["npx", "tsx", "src/index.ts"]
