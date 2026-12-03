@@ -11,7 +11,11 @@
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present"
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck:deploy": "tsc --noEmit -p deploy/aws",
+    "deploy:aws": "node deploy/aws/scripts/deploy.ts",
+    "smoke:aws": "node deploy/aws/scripts/smoke.ts",
+    "teardown:aws": "node deploy/aws/scripts/teardown.ts"
   },
   "engines": {
     "node": ">=24.0.0 <25"

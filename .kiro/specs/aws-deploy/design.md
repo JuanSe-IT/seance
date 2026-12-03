@@ -93,11 +93,11 @@ The scripts are TypeScript run directly by Node.js 24 (type stripping, no build 
   1. Run `cfn-lint`.
   2. Resolve the CloudFront prefix list.
   3. Run `aws cloudformation deploy` with tags.
-  4. Run `git archive` on `HEAD`, which bundles only tracked files and refuses a dirty working tree.
+  4. Run `git archive` on the chosen commit (default `HEAD`), which bundles only committed, tracked files. Uncommitted changes are reported and never deployed.
   5. Upload the bundle to S3 and send the SSM deploy command, then wait for it.
   6. Print `PublicUrl`.
 - **`smoke.ts [--url <PublicUrl>]`:** runs the public checks of Properties 4 to 6 and prints `PASS`/`FAIL` per check. It also prints the remaining Free plan credits (`aws freetier get-account-plan-state`) and warns when they fall below 40 USD.
-- **`teardown.ts`:** empties the source bucket, deletes the stack, waits for completion, then lists any resource still tagged `Project=seance` through the Resource Groups Tagging API and fails if one remains.
+- **`teardown.ts --stack <name> --yes`:** (refuses to run without `--yes`) empties the source bucket, deletes the stack, waits for completion, then lists any resource still tagged `Project=seance` through the Resource Groups Tagging API and fails if one remains.
 
 ### 3. Public hardening in the legacy app (`apps/legacy`)
 A public, free demo must not be easy to take down, even by accident. These changes are small and on by default only where they cannot affect tests:

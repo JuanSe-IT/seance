@@ -21,9 +21,9 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
   - The watchdog timer is optional in this stage (systemd restart covers crashes)
   - _Requirements: FR-3.2, FR-3.3, FR-4.1, FR-4.4, FR-4.5_
 
-- [ ] 4. Operator scripts
+- [x] 4. Operator scripts
   - `deploy/aws/scripts/deploy.ts`, `smoke.ts`, `teardown.ts` (Node.js 24 type stripping, AWS CLI with `AWS_PROFILE`, no dependencies); `deploy/aws/tsconfig.json`; `tsc --noEmit -p deploy/aws` passes
-  - `deploy.ts` refuses a dirty working tree and a failing `cfn-lint`; the deployed commit hash is printed and stored as a stack tag
+  - `deploy.ts` refuses a failing `cfn-lint`, deploys only committed files of one commit, and prints and tags the deployed commit hash
   - `smoke.ts` reports remaining Free plan credits
   - _Requirements: FR-1.2, FR-3.4, FR-5.6, FR-6.1, FR-6.2, FR-7, NFR-4_
 
