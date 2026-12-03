@@ -52,6 +52,8 @@ describe('page bodies are rendered inside the layout', () => {
     expect(html).toContain('Registro Civil 1999');
     expect(html).toContain('/records/create');
     expect(html).toContain('/records/search');
+    expect(html).toContain('A fictional Latin American civil registry, built the way it would have been in 1999.');
+    expect(html).toContain('Official Civil Registry System');
   });
 
   it('GET /records/create shows a form with labelled inputs', async () => {
