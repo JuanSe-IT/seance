@@ -33,7 +33,7 @@ Two phases share the same infrastructure:
 
 | Resource | Purpose | Key settings |
 |---|---|---|
-| `SourceBucket` (S3) | Holds source bundles | Block all public access, SSE-S3, `BucketOwnerEnforced`, lifecycle deletes bundles after 30 days |
+| `SourceBucket` (S3) | Holds source bundles | Block all public access, SSE-S3 (no KMS key), no versioning, `BucketOwnerEnforced`, lifecycle deletes bundles after 7 days |
 | `InstanceRole` + profile | Identity of the instance | `AmazonSSMManagedInstanceCore`; `s3:GetObject` on `bundles/*` of this bucket only; `logs:CreateLogStream`, `logs:PutLogEvents` on this log group only |
 | `AppLogGroup` | Container logs | Retention 14 days |
 | `InstanceSecurityGroup` | Network boundary | Ingress TCP 80 only from the CloudFront origin-facing managed prefix list; egress TCP 80/443 only |
@@ -43,7 +43,9 @@ Two phases share the same infrastructure:
 | `SystemRecoverAlarm` | Hardware/host failure | `StatusCheckFailed_System` for 2 x 1 min -> EC2 recover action + SNS |
 | `InstanceRebootAlarm` | Guest OS hang | `StatusCheckFailed_Instance` for 3 x 1 min -> EC2 reboot action + SNS |
 | `Distribution` (CloudFront) | Public HTTPS URL | Origin protocol HTTP only, port 80; origin read timeout 60 s, keep-alive 5 s; viewer policy redirect-to-https; all 7 methods; managed `CachingDisabled` and `AllViewerExceptHostHeader` policies; HTTP/2 and HTTP/3; price class All |
-| `CostBudget` (AWS Budgets) | Cost guardrail | Monthly COST budget, `IncludeCredit: false`, alerts at 50% and 80% actual and 100% forecasted |
+| `CostBudget` (AWS Budgets) | Cost guardrail | Monthly COST budget, `IncludeCredit: false`, alerts at 50%, 80% and 100% actual and 100% forecasted |
+
+Every resource has an explicit `DeletionPolicy: Delete`, so teardown never leaves retained resources behind. The source bucket is emptied by the teardown script before the stack is deleted.
 
 Every resource carries the tags `Project=seance` and `Environment=demo` (stack-level tags plus explicit tags where a resource does not inherit them). Outputs: `PublicUrl`, `InstanceId`, `SourceBucketName`, `AppLogGroupName`. No output or tracked file contains an account ID.
 
@@ -53,7 +55,7 @@ Every resource carries the tags `Project=seance` and `Environment=demo` (stack-l
 |---|---|---|
 | `InstanceType` | `t3.small` | Allowed: `t3.small`, `t4g.small` (arm64, only after the image is verified on arm64), `c7i-flex.large` (4 GB, only if measurements require it) |
 | `AlertEmail` | none (required) | Receives alarms and budget alerts; must be confirmed once by email |
-| `MonthlyBudgetUsd` | `15` | Expected gross cost is about 7-9 USD per month |
+| `MonthlyBudgetUsd` | `25` | Expected gross cost is about 19-20 USD per month (t3.small about 15.20, Elastic IP about 3.65, EBS about 1.60) |
 | `CloudFrontPrefixListId` | none (required) | Resolved by the deploy script from the Region's `com.amazonaws.global.cloudfront.origin-facing` list |
 | `AmiParameter` | AL2023 x86_64 SSM path | The deploy script passes the arm64 path when `t4g.small` is chosen |
 
@@ -67,6 +69,7 @@ Host configuration lives in the repository and ships inside the source bundle, s
 - **Docker daemon:** default log driver `awslogs` to `AppLogGroup` with `mode=non-blocking`, `max-buffer-size=4m`; `live-restore: true` so a Docker daemon restart keeps the container running.
 - **journald:** `SystemMaxUse=200M` so system logs cannot fill the disk.
 - **Security updates:** `dnf-automatic` applies security updates daily without rebooting. Kernel updates take effect on the next reboot or recovery.
+- **One restart mechanism:** Docker's own restart policy is not used, because two supervisors (Docker and systemd) acting on the same container can race. systemd owns restarts, and the container runs with `--rm`.
 - **systemd unit `seance.service`:** runs `docker run --rm --name seance -p 80:3000 --init --memory 1536m --memory-swap 2048m --pids-limit 512 -e NODE_OPTIONS=--max-old-space-size=512 seance:current`, with `Restart=always`, `RestartSec=5`, `StartLimitIntervalSec=0`. systemd, not Docker's restart policy, owns restarts, so one mechanism decides. `SEANCE_ENABLE_RESET` is never passed.
 - **Watchdog `seance-watchdog.timer`:** every 60 s, `curl -fsS --max-time 10 http://127.0.0.1/`. After 3 consecutive failures it restarts `seance.service` and logs the event. This catches a process that is alive but not answering, which the restart policy alone does not.
 - **Image cleanup:** keeps `seance:current` and `seance:previous` and prunes older images and build cache weekly.
@@ -88,7 +91,7 @@ The scripts are TypeScript run directly by Node.js 24 (type stripping, no build 
   4. Run `git archive` on `HEAD`, which bundles only tracked files and refuses a dirty working tree.
   5. Upload the bundle to S3 and send the SSM deploy command, then wait for it.
   6. Print `PublicUrl`.
-- **`smoke.ts [--url <PublicUrl>]`:** runs the public checks of Properties 4 to 6 and prints `PASS`/`FAIL` per check.
+- **`smoke.ts [--url <PublicUrl>]`:** runs the public checks of Properties 4 to 6 and prints `PASS`/`FAIL` per check. It also prints the remaining Free plan credits (`aws freetier get-account-plan-state`) and warns when they fall below 40 USD.
 - **`teardown.ts`:** empties the source bucket, deletes the stack, waits for completion, then lists any resource still tagged `Project=seance` through the Resource Groups Tagging API and fails if one remains.
 
 ### 3. Public hardening in the legacy app (`apps/legacy`)
@@ -102,7 +105,8 @@ A public, free demo must not be easy to take down, even by accident. These chang
 - At most 2 concurrent browser executions; further calls wait in a queue of at most 10. Beyond that, the call fails fast with a typed `BUSY` error instead of exhausting memory.
 - Per-call timeout 25 s, below CloudFront's 60 s origin read timeout, so a slow call returns an error instead of a gateway timeout.
 - One Chromium browser process reused across calls, with a fresh context per call (closed in `finally`). The browser is relaunched if it disconnects.
-- The container gets `--shm-size=512m` for Chromium, and the memory cap is re-measured. If peak RSS under 2 concurrent calls exceeds 1.3 GB, the instance type changes (parameter only) rather than raising limits blindly.
+- The MCP endpoint answers tool calls with plain JSON responses (the Streamable HTTP transport's JSON response mode) instead of event streams, so CloudFront's origin timeout applies to one short request per call.
+- The container gets shared memory for Chromium: `--shm-size=1g` is the starting value, confirmed or reduced to 512 MB by measurement. The memory cap is re-measured with it. If peak RSS under 2 concurrent calls exceeds 1.3 GB, the instance type changes (parameter only) rather than raising limits blindly.
 - Streamable HTTP through CloudFront is verified by an end-to-end test (`initialize`, `tools/list`, one `tools/call`). If streaming responses fail through CloudFront, the fallback is to terminate TLS on the instance; the rest of the design is unchanged.
 
 ## Capacity and cost
@@ -114,8 +118,17 @@ A public, free demo must not be easy to take down, even by accident. These chang
 | t4g.small (arm64) | 0.0168 USD/h, about 23 USD | AWS Pricing API, us-east-2 |
 | Public IPv4 (Elastic IP) | 0.005 USD/h, about 7 USD | AWS public IPv4 pricing |
 | 20 GB gp3 | about 1.60 USD/month, about 3 USD | EBS pricing |
-| CloudFront, S3, CloudWatch Logs, SNS, alarms | about 0 (within always-free monthly allowances) | service pricing pages |
-| **Total** | **about 33-38 USD** | vs 100 USD Free plan credits |
+| S3 source bundles | < 0.01 USD (a few MB, deleted after 7 days; same-Region transfer to EC2 is free) | S3 pricing |
+| CloudFront, CloudWatch Logs, SNS email, 2 alarms, 1 budget | about 0 (within always-free monthly allowances) | service pricing pages |
+| **Total** | **about 33-38 USD (about 19-20 USD per month)** | vs 100 USD Free plan credits |
+
+Optional: completing the Free plan's console activities (for example launching an EC2 instance and creating a budget, which this deployment already does) can add up to 100 USD of credits, a buffer against measurement surprises in Phase 2.
+
+### No surprise charges
+- **Billing ceiling:** an account on the AWS Free plan is not billed beyond its credits. The real risk is the credits running out, which closes the account and takes the URL down. The budget alerts and the credit check in `smoke.ts` cover that risk.
+- **Paid resources left out:** the design creates none of the resources that typically cause unexpected cost: no NAT gateway, load balancer, KMS key, EBS snapshot, custom metric, Route 53 hosted zone, WAF web ACL or container registry.
+- **Bounded variable costs:** CloudWatch Logs ingestion is small because the app logs only errors and startup lines. CloudFront transfer stays far below the 1 TB monthly free allowance.
+- **Idle charges:** an Elastic IP is charged even while its instance is stopped. The instance is therefore never left stopped: it runs or the stack is deleted. Teardown releases the IP and Property 3 checks that nothing tagged remains.
 
 - **Memory budget (2 GiB):** OS, Docker and the SSM agent use about 350 MB. The container is capped at 1.5 GB. Phase 1 uses about 100 MB; Phase 2 is to be measured.
 - **CPU:** a t3.small earns 24 CPU credits per hour, which is a 20% baseline per vCPU. In `standard` mode a sustained overload slows the instance to baseline instead of adding charges. An idle demo accumulates credits.
@@ -188,13 +201,18 @@ For any limit `l` in 1..10 and any interleaving of requests from up to 5 IPs wit
 - **D-11, operator scripts in TypeScript run by Node.js type stripping:** this keeps the repository's single language without adding a build step or a dependency. The scripts use only erasable TypeScript syntax and are type-checked with `tsc --noEmit -p deploy/aws`.
 
 ## Open Questions
-- **OQ-1, x86 or arm64:** `t4g.small` saves about 5 USD if the image builds and Chromium runs on arm64. The default stays `t3.small` until that is verified on the instance.
-- **OQ-2, base image version:** pinned to the `playwright` version installed when Phase 2 starts. Phase 1 can keep the current base until then, as long as it runs Node.js 24.
+- **OQ-1, x86 or arm64:** `t4g.small` saves about 5 USD. The Playwright noble image publishes amd64 and arm64 variants, and building on the instance avoids shipping a cross-architecture image. The default stays `t3.small` until the image and a browser run are verified on arm64.
+- **OQ-2, base image version:** Phase 1 uses `node:24-slim`. Phase 2 moves to the Playwright image whose tag equals the `playwright` version in the lockfile.
+
+## To verify on the first real deploy (scratch stack)
+- The Free plan account accepts every resource type in the template: CloudFront distribution, AWS Budgets, SNS email subscription, Elastic IP and EC2 recover action.
+- The alert email subscription is confirmed by the recipient. Until then, SNS delivers nothing.
+- `uvx cfn-lint` runs on the operator machine.
 
 ## Security Considerations
 - No SSH and no key pair: shell access goes through SSM Session Manager, which is logged by CloudTrail.
 - The instance role can read only `bundles/*` in its own bucket and write only to its own log group.
-- The bucket blocks all public access. Bundles contain only tracked files and expire after 30 days.
+- The bucket blocks all public access. Bundles contain only tracked files and expire after 7 days.
 - The origin accepts traffic from CloudFront ranges only. A request sent through someone else's CloudFront distribution is still possible; this is accepted for a demo with fictional data and no secrets.
 - CloudFront to origin is plain HTTP inside AWS's network over the public internet. This is accepted because all data is fictional and there are no credentials in transit. Phase 2's fallback (TLS on the instance) would also close this gap.
 - `SEANCE_ENABLE_RESET` is never set on the instance. Property 5 checks it on every smoke run.

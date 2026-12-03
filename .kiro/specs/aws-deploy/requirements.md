@@ -40,9 +40,12 @@ The same container image serves the legacy app (Phase 1) and later the dashboard
 ### FR-5: Cost guardrails
 **Priority:** MUST
 - FR-5.1: The expected total cost of the operating window is documented and stays below the available credits.
-- FR-5.2: A budget measures gross cost (credits excluded) and emails at 50% and 80% of actual spend and at 100% of forecast spend.
+- FR-5.2: A budget measures gross cost (credits excluded) and emails at 50%, 80% and 100% of actual spend and at 100% of forecast spend.
 - FR-5.3: Burstable instances run with `standard` CPU credits (no surplus charges).
 - FR-5.4: Every resource is tagged `Project=seance` and `Environment=demo`.
+- FR-5.5: The deployment creates no NAT gateway, load balancer, KMS key, snapshot, custom metric, hosted zone, WAF web ACL or container registry.
+- FR-5.6: The smoke command reports the remaining Free plan credits and warns below 40 USD.
+- FR-5.7: The instance is never left stopped with its Elastic IP allocated; teardown releases everything.
 
 ### FR-6: Teardown
 **Priority:** MUST
@@ -68,9 +71,9 @@ The same container image serves the legacy app (Phase 1) and later the dashboard
 ### FR-9: Phase 2 runtime limits
 **Priority:** MUST (verified when the MCP runtime and dashboard are added to the image)
 - FR-9.1: At most 2 concurrent browser executions, a queue of at most 10, and a typed `BUSY` error beyond it.
-- FR-9.2: Each tool call times out after 25 s, below the front door's 60 s origin timeout.
+- FR-9.2: Each tool call times out after 25 s, below the front door's 60 s origin timeout, and the MCP endpoint answers tool calls with plain JSON responses rather than event streams.
 - FR-9.3: Each tool call uses a fresh browser context, which is closed when the call ends, including on error.
-- FR-9.4: Peak memory with 2 concurrent calls is measured on the instance and stays below 1.3 GB; otherwise the instance type changes through its parameter.
+- FR-9.4: Peak memory with 2 concurrent calls, with Chromium's shared memory set (1 GB to start), is measured on the instance and stays below 1.3 GB; otherwise the instance type changes through its parameter.
 - FR-9.5: An MCP client completes `initialize`, `tools/list` and one `tools/call` through the public HTTPS URL.
 
 ## Non-Functional Requirements
