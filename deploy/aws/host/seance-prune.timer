@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly Docker cleanup for Seance
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

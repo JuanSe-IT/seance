@@ -1,0 +1,10 @@
+[Unit]
+Description=Prune unused Docker images and build cache (keeps seance:current and seance:previous)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker image prune -f
+# Build cache cleanup is best effort; a failure here must not mark the cleanup as failed.
+ExecStart=-/usr/bin/docker builder prune -f --filter until=168h

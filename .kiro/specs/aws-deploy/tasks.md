@@ -15,7 +15,7 @@ The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public H
   - `cfn-lint` reports zero errors (Property 1)
   - _Requirements: FR-1, FR-2, FR-4.3, FR-5, NFR-1_
 
-- [ ] 3. Host configuration
+- [x] 3. Host configuration
   - `deploy/aws/host/install.sh` (idempotent): swap, Docker daemon with `awslogs` and `live-restore`, journald cap, `dnf-automatic` security updates, `seance.service`, weekly prune
   - `deploy/aws/host/deploy.sh`: verify SHA-256, build candidate, swap tags, restart, health poll, automatic rollback
   - The watchdog timer is optional in this stage (systemd restart covers crashes)

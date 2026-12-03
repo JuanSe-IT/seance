@@ -1,0 +1,26 @@
+[Unit]
+Description=Seance app container
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# Never give up restarting: the demo must come back on its own.
+StartLimitIntervalSec=0
+
+[Service]
+# systemd is the only supervisor of the container (no Docker restart policy).
+ExecStartPre=-/usr/bin/docker rm -f seance
+ExecStart=/usr/bin/docker run --rm --name seance \
+  -p 80:3000 \
+  --init \
+  --memory 1536m --memory-swap 2048m \
+  --pids-limit 512 \
+  -e NODE_OPTIONS=--max-old-space-size=512 \
+  -e SEANCE_TRUST_PROXY=1 \
+  -e SEANCE_MAX_RECORDS=1000 \
+  seance:current
+ExecStop=/usr/bin/docker stop -t 20 seance
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

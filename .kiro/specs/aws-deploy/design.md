@@ -75,12 +75,14 @@ Host configuration lives in the repository and ships inside the source bundle, s
 - **Watchdog `seance-watchdog.timer`:** every 60 s, `curl -fsS --max-time 10 http://127.0.0.1/`. After 3 consecutive failures it restarts `seance.service` and logs the event. This catches a process that is alive but not answering, which the restart policy alone does not.
 - **Image cleanup:** keeps `seance:current` and `seance:previous` and prunes older images and build cache weekly.
 
-`deploy.sh <bundle-key> <sha256>`, run on the instance through SSM Run Command:
-1. Download the bundle from S3 and verify its SHA-256 before extracting it. A mismatch aborts without changing anything.
-2. Run `install.sh` from the bundle.
-3. Build `seance:candidate` from the bundle's `Dockerfile`.
-4. Retag `current` to `previous` and `candidate` to `current`, then restart `seance.service`.
-5. Poll `http://127.0.0.1/` for up to 90 s. On failure, retag `previous` to `current`, restart, and exit non-zero (automatic rollback).
+The SSM deploy command sent by `deploy.ts` downloads the bundle from S3 and verifies its SHA-256 with `sha256sum -c` before extracting it into `/opt/seance/releases/<commit>`. A mismatch aborts without changing anything. It then runs `deploy.sh <release-dir> <log-group> <region>` from the extracted release:
+1. Run `install.sh` from the release.
+2. Build `seance:candidate` from the release's `Dockerfile`. A failed build stops here and leaves the running image untouched.
+3. Retag `current` to `previous` and `candidate` to `current`, then restart `seance.service`.
+4. Poll `http://127.0.0.1/` for up to 90 s. On failure, retag `previous` to `current`, restart, and exit non-zero (automatic rollback).
+5. Keep the last 3 release directories and prune dangling images.
+
+The watchdog skips its check until a first image exists. The prune unit treats build-cache cleanup as best effort.
 
 ### 2. Operator scripts (`deploy/aws/scripts/`)
 The scripts are TypeScript run directly by Node.js 24 (type stripping, no build step and no new dependency). They call the AWS CLI with the profile from `AWS_PROFILE`, so authentication is always the browser-based `aws login` session and never stored keys. All of them print what they will do and exit non-zero on failure.
@@ -209,6 +211,7 @@ For any limit `l` in 1..10 and any interleaving of requests from up to 5 IPs wit
 - The Free plan account accepts every resource type in the template: CloudFront distribution, AWS Budgets, SNS email subscription, Elastic IP and EC2 recover action.
 - The alert email subscription is confirmed by the recipient. Until then, SNS delivers nothing.
 - `uvx cfn-lint` runs on the operator machine.
+- On the instance: the `dnf-automatic` package and timer exist on Amazon Linux 2023, `docker build` works without the buildx plugin, and `install.sh` run twice reports no changes.
 
 ## Security Considerations
 - No SSH and no key pair: shell access goes through SSM Session Manager, which is logged by CloudTrail.

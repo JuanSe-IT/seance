@@ -1,0 +1,7 @@
+[Unit]
+Description=Seance HTTP watchdog (restarts the app after 3 failed checks)
+After=seance.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/seance/bin/watchdog.sh
