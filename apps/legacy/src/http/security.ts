@@ -28,6 +28,11 @@ export function healthRoute(_req: Request, res: Response): void {
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).type('text/plain').send('ok');
 }
+/** True for 127.0.0.0/8, ::1 and IPv4-mapped loopback socket addresses. */
+export function isLoopback(address: string | undefined): boolean {
+  if (!address) return false;
+  return address === '::1' || /^(::ffff:)?127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/i.test(address);
+}
 function sameSecret(received: string, expected: string): boolean {
   const a = Buffer.from(received);
   const b = Buffer.from(expected);
@@ -39,6 +44,14 @@ function sameSecret(received: string, expected: string): boolean {
  */
 export function requireOriginSecret(secret: string) {
   return (req: Request, res: Response, next: NextFunction): void => {
+    // Processes in the same container (the MCP runtime driving a browser at
+    // http://localhost) connect over loopback. The SOCKET address is used, never
+    // req.ip or X-Forwarded-For; outside traffic arrives through the container's
+    // bridge network, so it can never look like loopback.
+    if (isLoopback(req.socket.remoteAddress)) {
+      next();
+      return;
+    }
     const received = req.get(ORIGIN_HEADER);
     if (received !== undefined && sameSecret(received, secret)) {
       next();

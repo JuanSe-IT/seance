@@ -27,6 +27,16 @@ interface Window {
   startedAt: number;
   count: number;
 }
+/** Expands an IPv6 address (with optional `::` and zone) into 8 lowercase 4-digit groups. */
+function expandIpv6(ip: string): string[] {
+  const address = ip.split('%')[0].toLowerCase();
+  const [head, tail] = address.includes('::') ? address.split('::') : [address, undefined];
+  const headGroups = head ? head.split(':') : [];
+  const tailGroups = tail ? tail.split(':') : [];
+  const missing = tail === undefined ? 0 : 8 - headGroups.length - tailGroups.length;
+  const groups = [...headGroups, ...Array(Math.max(0, missing)).fill('0'), ...tailGroups];
+  return groups.map((g) => g.padStart(4, '0'));
+}
 export type Decision = { allowed: true } | { allowed: false; retryAfterS: number };
 export class RateLimiter {
   private readonly windows = new Map<string, Window>();
@@ -53,6 +63,17 @@ export class RateLimiter {
     const retryAfterMs = window.startedAt + this.options.windowMs - now;
     return { allowed: false, retryAfterS: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
   }
+  /**
+   * Client key: IPv4 per address; IPv6 per /64 prefix, because one IPv6 client
+   * controls a whole /64 and could otherwise rotate addresses to avoid the limit.
+   */
+  static clientKey(ip: string | undefined): string {
+    if (!ip) return 'unknown';
+    const v4 = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+    if (v4) return v4[1];
+    if (!ip.includes(':')) return ip;
+    return `${expandIpv6(ip).slice(0, 4).join(':')}::/64`;
+  }
   get trackedKeys(): number {
     return this.windows.size;
   }
@@ -61,7 +82,7 @@ export class RateLimiter {
     return (req: Request, res: Response, next: NextFunction): void => {
       const isRead = req.method === 'GET' || req.method === 'HEAD';
       const limit = isRead ? this.options.getLimit : this.options.postLimit;
-      const key = `${isRead ? 'r' : 'w'}:${req.ip ?? 'unknown'}`;
+      const key = `${isRead ? 'r' : 'w'}:${RateLimiter.clientKey(req.ip)}`;
       const decision = this.hit(key, limit);
       if (decision.allowed) {
         next();

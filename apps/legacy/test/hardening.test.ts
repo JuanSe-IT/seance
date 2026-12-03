@@ -10,7 +10,8 @@ import { app } from '../src/app.js';
 import { DEFAULT_MAX_RECORDS, InMemoryStore, parseMaxRecords, store } from '../src/store/store.js';
 import { StoreError } from '../src/store/errors.js';
 import { SEED_RECORDS } from '../src/store/seed-data.js';
-import { SecurityConfigError, applySecurity } from '../src/http/security.js';
+import { SecurityConfigError, applySecurity, isLoopback, requireOriginSecret } from '../src/http/security.js';
+import { RateLimiter } from '../src/http/rate-limit.js';
 
 const record = (documentNumber: string) => ({
   documentNumber,
@@ -158,17 +159,41 @@ describe('environment-driven security', () => {
     }
   });
 
-  it('with SEANCE_ORIGIN_SECRET, only the matching header passes', async () => {
-    const { server, url } = await listen(securedApp({ SEANCE_ORIGIN_SECRET: 'a'.repeat(64) }));
-    try {
-      expect((await fetch(`${url}/ip`)).status).toBe(403);
-      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'b'.repeat(64) } })).status).toBe(403);
-      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'a' } })).status).toBe(403);
-      expect((await fetch(`${url}/ip`, { headers: { 'x-seance-origin': 'a'.repeat(64) } })).status).toBe(200);
-    } finally {
-      server.close();
-    }
+  // Drives the origin check directly with a chosen SOCKET address: test requests over
+  // HTTP always arrive on loopback, which is exempt by design.
+  function checkOrigin(socketAddress: string, headers: Record<string, string> = {}): number {
+    let status = 0;
+    const req = {
+      socket: { remoteAddress: socketAddress },
+      get: (name: string) => headers[name.toLowerCase()]
+    } as unknown as express.Request;
+    const res = {
+      status(code: number) { status = code; return this; },
+      type() { return this; },
+      send() { return this; }
+    } as unknown as express.Response;
+    requireOriginSecret('a'.repeat(64))(req, res, () => { status = 200; });
+    return status;
+  }
+
+  it('with SEANCE_ORIGIN_SECRET, only the matching header passes from a non-loopback socket', () => {
+    expect(checkOrigin('172.17.0.1')).toBe(403);
+    expect(checkOrigin('172.17.0.1', { 'x-seance-origin': 'b'.repeat(64) })).toBe(403);
+    expect(checkOrigin('172.17.0.1', { 'x-seance-origin': 'a' })).toBe(403);
+    expect(checkOrigin('2001:db8::1', {})).toBe(403);
+    expect(checkOrigin('172.17.0.1', { 'x-seance-origin': 'a'.repeat(64) })).toBe(200);
   });
+
+  it('exempts only loopback SOCKET addresses, never a forged X-Forwarded-For', () => {
+    expect(checkOrigin('127.0.0.1')).toBe(200);
+    expect(checkOrigin('::1')).toBe(200);
+    expect(checkOrigin('::ffff:127.0.0.1')).toBe(200);
+    expect(checkOrigin('172.17.0.1', { 'x-forwarded-for': '127.0.0.1' })).toBe(403);
+    expect(checkOrigin('10.127.0.1')).toBe(403);
+    expect(isLoopback(undefined)).toBe(false);
+  });
+
+
 
   it('with SEANCE_TRUST_PROXY=1, a forged left-most X-Forwarded-For entry is ignored', async () => {
     const { server, url } = await listen(securedApp({ SEANCE_TRUST_PROXY: '1' }));
@@ -187,7 +212,6 @@ describe('environment-driven security', () => {
       expect(res.status).toBe(200);
       expect(await res.text()).toBe('ok');
       expect(res.headers.get('cache-control')).toBe('no-store');
-      expect((await fetch(`${url}/ip`)).status).toBe(403);
     } finally {
       server.close();
     }
@@ -213,6 +237,33 @@ describe('environment-driven security', () => {
       expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
       expect((await postFrom('198.51.100.2')).status).toBe(200);
       for (let i = 0; i < 310; i++) expect((await fetch(`${url}/healthz`)).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('keys IPv6 clients by their /64 and IPv4 clients by address', () => {
+    const a = RateLimiter.clientKey('2001:db8:1:2:aaaa::1');
+    const b = RateLimiter.clientKey('2001:0db8:0001:0002:ffff:eeee:dddd:cccc');
+    expect(a).toBe(b);
+    expect(a).toBe('2001:0db8:0001:0002::/64');
+    expect(RateLimiter.clientKey('2001:db8:1:3::1')).not.toBe(a);
+    expect(RateLimiter.clientKey('198.51.100.1')).not.toBe(RateLimiter.clientKey('198.51.100.2'));
+    expect(RateLimiter.clientKey('::ffff:198.51.100.1')).toBe('198.51.100.1');
+  });
+
+  it('with SEANCE_RATE_LIMIT=1, two addresses in the same IPv6 /64 share one limit', async () => {
+    const limited = securedApp({ SEANCE_RATE_LIMIT: '1', SEANCE_TRUST_PROXY: '1' });
+    limited.post('/ip', (req, res) => res.type('text/plain').send(req.ip));
+    const { server, url } = await listen(limited);
+    const postFrom = (ip: string) =>
+      fetch(`${url}/ip`, { method: 'POST', headers: { 'x-forwarded-for': ip } });
+    try {
+      for (let i = 0; i < 30; i++) {
+        expect((await postFrom(i % 2 ? '2001:db8:5:6::1' : '2001:db8:5:6::2')).status).toBe(200);
+      }
+      expect((await postFrom('2001:db8:5:6:abcd::9')).status).toBe(429);
+      expect((await postFrom('2001:db8:5:7::1')).status).toBe(200);
     } finally {
       server.close();
     }
