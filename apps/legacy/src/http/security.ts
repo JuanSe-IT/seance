@@ -5,6 +5,7 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 import type { Express, NextFunction, Request, Response } from 'express';
+import { DEFAULT_RATE_LIMITS, RateLimiter } from './rate-limit.js';
 export const ORIGIN_HEADER = 'x-seance-origin';
 export const HEALTH_PATH = '/healthz';
 export const MIN_ORIGIN_SECRET_LENGTH = 32;
@@ -51,6 +52,7 @@ export function requireOriginSecret(secret: string) {
  * - SEANCE_TRUST_PROXY=1 trusts exactly one proxy hop, so `req.ip` is the address the
  *   front door appended to X-Forwarded-For; a forged left-most entry is ignored.
  * - SEANCE_ORIGIN_SECRET=<value> enables the origin secret check (all routes except /healthz).
+ * - SEANCE_RATE_LIMIT=1 enables the per-client rate limit (30 POST / 300 GET per minute).
  * - SEANCE_REQUIRE_ORIGIN_SECRET=1 makes the check mandatory: startup fails unless the
  *   secret has at least 32 characters, so a missing secret can never leave the app open.
  * @throws SecurityConfigError when the check is required but the secret is missing or short
@@ -67,9 +69,13 @@ export function applySecurity(app: Express, env: NodeJS.ProcessEnv = process.env
     app.set('trust proxy', 1);
   }
   app.use(securityHeaders);
-  // Registered before the secret check: local health checks need no secret.
+  // Registered before the secret check and the rate limiter: health checks need neither.
   app.get(HEALTH_PATH, healthRoute);
   if (secret !== '') {
     app.use(requireOriginSecret(secret));
+  }
+  // SEANCE_RATE_LIMIT=1 (set on the public deployment) limits requests per client IP.
+  if (env.SEANCE_RATE_LIMIT === '1') {
+    app.use(new RateLimiter(DEFAULT_RATE_LIMITS).middleware());
   }
 }

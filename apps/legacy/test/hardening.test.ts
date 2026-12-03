@@ -200,6 +200,35 @@ describe('environment-driven security', () => {
     expect(() => securedApp({ SEANCE_REQUIRE_ORIGIN_SECRET: '1', SEANCE_ORIGIN_SECRET: 'x'.repeat(32) })).not.toThrow();
   });
 
+  it('with SEANCE_RATE_LIMIT=1, answers 429 with Retry-After per client IP and never limits /healthz', async () => {
+    const limited = securedApp({ SEANCE_RATE_LIMIT: '1', SEANCE_TRUST_PROXY: '1' });
+    limited.post('/ip', (req, res) => res.type('text/plain').send(req.ip));
+    const { server, url } = await listen(limited);
+    const postFrom = (ip: string) =>
+      fetch(`${url}/ip`, { method: 'POST', headers: { 'x-forwarded-for': ip } });
+    try {
+      for (let i = 0; i < 30; i++) expect((await postFrom('198.51.100.1')).status).toBe(200);
+      const blocked = await postFrom('198.51.100.1');
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThanOrEqual(1);
+      expect((await postFrom('198.51.100.2')).status).toBe(200);
+      for (let i = 0; i < 310; i++) expect((await fetch(`${url}/healthz`)).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('without SEANCE_RATE_LIMIT, requests are not limited', async () => {
+    const open = securedApp({});
+    open.post('/ip', (req, res) => res.type('text/plain').send(req.ip));
+    const { server, url } = await listen(open);
+    try {
+      for (let i = 0; i < 40; i++) expect((await fetch(`${url}/ip`, { method: 'POST' })).status).toBe(200);
+    } finally {
+      server.close();
+    }
+  });
+
   it('without SEANCE_TRUST_PROXY, X-Forwarded-For is not trusted at all', async () => {
     const { server, url } = await listen(securedApp({}));
     try {
