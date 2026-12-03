@@ -1,16 +1,31 @@
 /**
- * HTTP hardening for the public deployment: response headers, the trusted proxy
- * hop and the origin secret check. All of it is configured from the environment
- * and is inactive when the variables are unset (local development and tests).
+ * HTTP hardening for the public deployment: response headers, the health route,
+ * the trusted proxy hop and the origin secret check. Configured from the
+ * environment; inactive when the variables are unset (local development and tests).
  */
 import { timingSafeEqual } from 'node:crypto';
 import type { Express, NextFunction, Request, Response } from 'express';
 export const ORIGIN_HEADER = 'x-seance-origin';
+export const HEALTH_PATH = '/healthz';
+export const MIN_ORIGIN_SECRET_LENGTH = 32;
+/** Raised at startup when the security configuration is unsafe; the process must not serve. */
+export class SecurityConfigError extends Error {
+  readonly code = 'INSECURE_CONFIGURATION';
+  constructor(message: string) {
+    super(message);
+    this.name = 'SecurityConfigError';
+  }
+}
 /** Minimal security headers; no dependency needed for a server-rendered app. */
 export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   next();
+}
+/** Liveness for health checks: 200 with the text `ok` and no data. */
+export function healthRoute(_req: Request, res: Response): void {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).type('text/plain').send('ok');
 }
 function sameSecret(received: string, expected: string): boolean {
   const a = Buffer.from(received);
@@ -35,16 +50,26 @@ export function requireOriginSecret(secret: string) {
  * Applies the environment-driven settings:
  * - SEANCE_TRUST_PROXY=1 trusts exactly one proxy hop, so `req.ip` is the address the
  *   front door appended to X-Forwarded-For; a forged left-most entry is ignored.
- * - SEANCE_ORIGIN_SECRET=<value> enables the origin secret check.
+ * - SEANCE_ORIGIN_SECRET=<value> enables the origin secret check (all routes except /healthz).
+ * - SEANCE_REQUIRE_ORIGIN_SECRET=1 makes the check mandatory: startup fails unless the
+ *   secret has at least 32 characters, so a missing secret can never leave the app open.
+ * @throws SecurityConfigError when the check is required but the secret is missing or short
  */
 export function applySecurity(app: Express, env: NodeJS.ProcessEnv = process.env): void {
+  const secret = env.SEANCE_ORIGIN_SECRET ?? '';
+  if (env.SEANCE_REQUIRE_ORIGIN_SECRET === '1' && secret.length < MIN_ORIGIN_SECRET_LENGTH) {
+    throw new SecurityConfigError(
+      `SEANCE_ORIGIN_SECRET must have at least ${MIN_ORIGIN_SECRET_LENGTH} characters when SEANCE_REQUIRE_ORIGIN_SECRET=1`
+    );
+  }
   app.disable('x-powered-by');
   if (env.SEANCE_TRUST_PROXY === '1') {
     app.set('trust proxy', 1);
   }
   app.use(securityHeaders);
-  const secret = env.SEANCE_ORIGIN_SECRET;
-  if (secret !== undefined && secret !== '') {
+  // Registered before the secret check: local health checks need no secret.
+  app.get(HEALTH_PATH, healthRoute);
+  if (secret !== '') {
     app.use(requireOriginSecret(secret));
   }
 }

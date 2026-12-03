@@ -10,7 +10,7 @@ import { app } from '../src/app.js';
 import { DEFAULT_MAX_RECORDS, InMemoryStore, parseMaxRecords, store } from '../src/store/store.js';
 import { StoreError } from '../src/store/errors.js';
 import { SEED_RECORDS } from '../src/store/seed-data.js';
-import { applySecurity } from '../src/http/security.js';
+import { SecurityConfigError, applySecurity } from '../src/http/security.js';
 
 const record = (documentNumber: string) => ({
   documentNumber,
@@ -122,6 +122,17 @@ describe('repeated form fields and headers on the real app', () => {
     expect(get.status).toBe(400);
   });
 
+  it('rejects form bodies larger than 16 KB with 413', async () => {
+    const res = await postRaw('/records/search', `nameSubstring=${'a'.repeat(17 * 1024)}`);
+    expect(res.status).toBe(413);
+  });
+
+  it('serves /healthz on the real app', async () => {
+    const res = await fetch(`${url}/healthz`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('ok');
+  });
+
   it('sends security headers and hides the framework', async () => {
     const res = await fetch(`${url}/`);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
@@ -167,6 +178,26 @@ describe('environment-driven security', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('serves /healthz with 200 and the text ok, even when the origin secret is enforced', async () => {
+    const { server, url } = await listen(securedApp({ SEANCE_ORIGIN_SECRET: 'a'.repeat(64) }));
+    try {
+      const res = await fetch(`${url}/healthz`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('ok');
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect((await fetch(`${url}/ip`)).status).toBe(403);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('with SEANCE_REQUIRE_ORIGIN_SECRET=1, refuses to start without a secret of 32+ characters', () => {
+    expect(() => securedApp({ SEANCE_REQUIRE_ORIGIN_SECRET: '1' })).toThrow(SecurityConfigError);
+    expect(() => securedApp({ SEANCE_REQUIRE_ORIGIN_SECRET: '1', SEANCE_ORIGIN_SECRET: '' })).toThrow(SecurityConfigError);
+    expect(() => securedApp({ SEANCE_REQUIRE_ORIGIN_SECRET: '1', SEANCE_ORIGIN_SECRET: 'x'.repeat(31) })).toThrow(SecurityConfigError);
+    expect(() => securedApp({ SEANCE_REQUIRE_ORIGIN_SECRET: '1', SEANCE_ORIGIN_SECRET: 'x'.repeat(32) })).not.toThrow();
   });
 
   it('without SEANCE_TRUST_PROXY, X-Forwarded-For is not trusted at all', async () => {
