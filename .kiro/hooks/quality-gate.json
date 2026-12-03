@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Quality gate after spec task",
+      "description": "After a spec task finishes, runs typecheck and the fast (non-property) test suite of every workspace package with uncommitted changes, and reports the result to the agent.",
+      "trigger": "PostTaskExec",
+      "timeout": 300,
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/quality-gate.mjs"
+      }
+    }
+  ]
+}
