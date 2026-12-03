@@ -21,6 +21,8 @@ The same container image serves the legacy app (Phase 1) and later the dashboard
 - FR-2.2: Plain HTTP requests are redirected to HTTPS.
 - FR-2.3: The compute instance accepts application traffic only from the HTTPS front door, not directly from the internet.
 - FR-2.4: All HTTP methods and request bodies needed by HTML forms and by MCP Streamable HTTP pass through; no response is cached.
+- FR-2.5: The front door adds a secret origin header to every request; the app answers 403 to any request without it. The secret is generated at deploy time and never committed or printed.
+- FR-2.6: The container runs with all Linux capabilities dropped, `no-new-privileges`, a read-only root filesystem and a size-limited `/tmp`.
 
 ### FR-3: Image delivery and deploy
 **Priority:** MUST
@@ -64,7 +66,7 @@ The same container image serves the legacy app (Phase 1) and later the dashboard
 **Priority:** MUST
 - FR-8.1: The number of created records is capped (`SEANCE_MAX_RECORDS`, default 1000). When the cap is reached, the oldest created record is evicted. Seed records are never evicted, and the newest record is always findable.
 - FR-8.2: Requests are rate limited per client IP (defaults: 30 POST and 300 GET per minute). Over the limit, the app answers 429 with `Retry-After`. The limiter tracks at most 10,000 IPs.
-- FR-8.3: The client IP is taken from the front door's forwarding header only when `SEANCE_TRUST_PROXY=1`.
+- FR-8.3: The client IP is taken from the front door's forwarding header only when `SEANCE_TRUST_PROXY=1`, trusting exactly one proxy hop, so a forged forwarding header cannot change it.
 - FR-8.4: Request bodies are limited to 16 KB; request and header timeouts are 30 s and 15 s.
 - FR-8.5: With the new variables unset, behavior and existing tests are unchanged, except that the record cap and rate limit apply with their defaults.
 
