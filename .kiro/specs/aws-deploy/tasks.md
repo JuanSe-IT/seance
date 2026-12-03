@@ -1,13 +1,13 @@
 # Tasks: aws-deploy (public deployment on AWS)
 
-The tasks follow two stages. The **minimal path** (tasks 1-6) reaches a public HTTPS URL for the legacy app as early as possible. The **hardening** stage (tasks 7-12) adds the remaining protections and checks, and Phase 2 runs when the MCP runtime and dashboard are in the image. Creating any AWS resource (tasks 5, 6, 9, 11, 12) happens only after explicit approval for that action. Each task ends with its checks run and their real results recorded.
+The tasks follow two stages. The **minimal path** (tasks 1-7) reaches a public HTTPS URL for the legacy app as early as possible. Tasks 1-4 are local work and create nothing on AWS. The record cap (task 6) lands before the public stack (task 7). The **hardening** stage (tasks 8-12) adds the remaining protections and checks, and Phase 2 runs when the MCP runtime and dashboard are in the image. Creating any AWS resource (tasks 5, 7, 9, 11, 12) happens only after an explicit approval for that specific action, recorded before the action. Each task ends with its checks run and their real results recorded.
 
 ## Minimal path
 
-- [ ] 1. Align the Node.js version to 24
+- [x] 1. Align the Node.js version to 24
   - `.nvmrc` and root `engines` to Node.js 24 LTS; `@types/node` to 24
   - Full test suite, typecheck and build pass on Node.js 24
-  - The container image moves to `node:24-slim` in the same stage (OQ-2)
+  - The container image's move to `node:24-slim` (OQ-2) is a change to the `Dockerfile` and must land before task 5
   - _Requirements: NFR-4 (D-10)_
 
 - [ ] 2. CloudFormation template
@@ -32,18 +32,19 @@ The tasks follow two stages. The **minimal path** (tasks 1-6) reaches a public H
   - `teardown.ts` and the tag check (Property 3)
   - _Requirements: FR-5.2, FR-6.3, FR-7_
 
-- [ ] 6. Public stack
-  - Deploy `seance-demo` with the alert email confirmed; `smoke.ts` passes
-  - _Requirements: FR-2, FR-7_
-
-## Hardening (after the public URL is live)
-
-- [ ] 7. Record cap in the legacy store
+- [ ] 6. Record cap in the legacy store
   - Add `maxRecords` to `InMemoryStore` (constructor option; `SEANCE_MAX_RECORDS`, default 1000) with eviction of the oldest created record; seed records are never evicted
   - Keep insertion order explicit (do not rely on incidental `Map` behavior after status updates)
   - Example tests: cap reached, seed survives, evicted record no longer found
   - Property 8 (fast-check) in `store.pbt.test.ts`
+  - Done before the public stack, so the public URL never runs with an unbounded store
   - _Requirements: FR-8.1, FR-4.5_
+
+- [ ] 7. Public stack
+  - Deploy `seance-demo` with the alert email confirmed, from a commit that includes the record cap; `smoke.ts` passes
+  - _Requirements: FR-2, FR-7, FR-8.1_
+
+## Hardening (after the public URL is live)
 
 - [ ] 8. Per-IP rate limit and request limits
   - New module `apps/legacy/src/http/rate-limit.ts`: fixed-window limiter with injected clock, separate POST/GET limits, bounded IP table (10,000, oldest dropped), 429 page with `Retry-After`
