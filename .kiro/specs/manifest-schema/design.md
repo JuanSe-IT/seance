@@ -79,6 +79,10 @@ export interface ManifestIssue { path: string; code: ManifestIssueCode; message:
 
 `validateManifest` and `parseManifest` share one validation routine, so the dashboard and the runtime can never disagree.
 
+Validation has two stages. The first checks structure (strict objects, types, bounds, local refinements) with the Zod schema. The second applies the cross-field rules below, and runs only when the structure is valid, because those rules need well-formed data. A manifest that fails the first stage reports its structural issues only.
+
+The module also exports `substitutePath(template, values)` (the safe placeholder substitution described under Path templates), `extractPlaceholders(template)` and `canonicalJson(value)` (the serializer used for any JSON-compatible value, such as the emitted JSON Schema artifact). Issue codes include `SCHEMA` for structural failures and `UNSUPPORTED_VERSION` for a wrong `manifestVersion`.
+
 ## Manifest Shape
 ```
 SpiritManifest {
@@ -192,6 +196,7 @@ A step is a discriminated union on `action`. v1 has eight actions.
 - A path starts with a single `/`. It may contain a query string. It must not start with `//`, and must contain no scheme, backslash, `..` segment, whitespace or control characters.
 - Allowed characters are letters, digits and `/ ? & = % . _ ~ - { }`.
 - Every placeholder names a declared input property. At run time the value is substituted with `encodeURIComponent`, so an input can never add a path segment, a query parameter or a host.
+- Substitution rejects a missing or empty value, and any value that would make a path segment `.` or `..`. `encodeURIComponent` leaves dots untouched, and browsers resolve both `..` and `%2e%2e` as a parent-directory segment, so such a value (for example in `/records/{documentNumber}`) would leave the intended path. The check applies to the path part, not to the query string.
 - The host always comes from `target.baseUrl`. A manifest cannot send the browser to another origin.
 
 ## Cross-field Rules (closure)
@@ -397,7 +402,7 @@ Each property becomes a property-based test with fast-check. Manifests are built
 5. **Closure.** Mutating a valid manifest to break one reference (an unknown `param`, a placeholder naming an undeclared or optional input, an unknown `into`, a missing or duplicated output producer) is always rejected, with the issue code that matches the mutation.
 6. **Names.** Duplicating a tool name is rejected with `DUPLICATE_TOOL_NAME`; any name outside the `snake_case` pattern is rejected.
 7. **Paths cannot leave the origin.** Any `goto` or `waitForUrl` path containing a scheme, a leading `//`, a backslash, a `..` segment, whitespace or a control character is rejected; every accepted path starts with exactly one `/`.
-8. **Substitution is inert.** For any input string, substituting it into a valid path template with `encodeURIComponent` yields a string with the same number of path segments and query parameters as the template.
+8. **Substitution is inert.** For any input string, substituting it into a valid path template either fails with a typed error (empty value, or a `.` or `..` segment) or yields a string with the same number of path segments and query parameters as the template.
 9. **Bounds.** Text over 1 MiB is rejected with `MANIFEST_TOO_LARGE` before parsing; manifests with more than 50 tools or 50 steps, or any capped string over its limit, are rejected.
 10. **Version and strictness.** Any `manifestVersion` other than `"1"` is rejected with `MANIFEST_UNSUPPORTED_VERSION`; adding an unknown key at any depth is rejected.
 11. **Emitted JSON Schema matches the validator on structure.** Every generated manifest validates against `spiritManifestJsonSchema()` (Ajv), and adding an unknown key at any depth makes it fail. The committed `schema/spirit-manifest.schema.json` equals the freshly emitted schema.

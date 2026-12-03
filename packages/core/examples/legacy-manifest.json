@@ -1,0 +1,457 @@
+{
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "manifestVersion": "1",
+  "scanner": {
+    "name": "seance-scanner",
+    "version": "0.1.0"
+  },
+  "target": {
+    "baseUrl": "http://localhost:3000",
+    "name": "Registro Civil 1999"
+  },
+  "tools": [
+    {
+      "description": "Create a civil record and return the stored record.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "birthDate": {
+            "description": "Birth date as dd/mm/yyyy.",
+            "pattern": "^\\d{2}/\\d{2}/\\d{4}$",
+            "type": "string"
+          },
+          "birthplace": {
+            "description": "Birthplace code.",
+            "enum": [
+              "01",
+              "02",
+              "03",
+              "04",
+              "05",
+              "06",
+              "07"
+            ],
+            "type": "string"
+          },
+          "documentNumber": {
+            "description": "Unique document number.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "type": "string"
+          },
+          "fullName": {
+            "description": "Full name of the person.",
+            "maxLength": 100,
+            "minLength": 2,
+            "pattern": "^[\\p{L} '’-]+$",
+            "type": "string"
+          },
+          "status": {
+            "description": "Initial status.",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ARCHIVED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentNumber",
+          "fullName",
+          "birthDate",
+          "birthplace",
+          "status"
+        ],
+        "type": "object"
+      },
+      "mutating": true,
+      "name": "create_record",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "birthDate": {
+            "description": "Stored birth date.",
+            "type": "string"
+          },
+          "birthplace": {
+            "description": "Birthplace name.",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "Creation timestamp.",
+            "type": "string"
+          },
+          "documentNumber": {
+            "description": "Stored document number.",
+            "type": "string"
+          },
+          "fullName": {
+            "description": "Stored full name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Stored status.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentNumber",
+          "fullName",
+          "birthDate",
+          "birthplace",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/records/create"
+        },
+        {
+          "action": "fill",
+          "param": "documentNumber",
+          "target": {
+            "strategy": "label",
+            "value": "Document Number"
+          }
+        },
+        {
+          "action": "fill",
+          "param": "fullName",
+          "target": {
+            "strategy": "label",
+            "value": "Full Name"
+          }
+        },
+        {
+          "action": "fill",
+          "param": "birthDate",
+          "target": {
+            "strategy": "label",
+            "value": "Birth Date"
+          }
+        },
+        {
+          "action": "select",
+          "param": "birthplace",
+          "target": {
+            "strategy": "label",
+            "value": "Birthplace"
+          }
+        },
+        {
+          "action": "select",
+          "param": "status",
+          "target": {
+            "strategy": "label",
+            "value": "Initial Status"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Create Record",
+            "role": "button",
+            "strategy": "role"
+          }
+        },
+        {
+          "action": "waitForUrl",
+          "path": "/records/{documentNumber}"
+        },
+        {
+          "action": "extractFields",
+          "fields": [
+            {
+              "into": "documentNumber",
+              "label": "Document Number"
+            },
+            {
+              "into": "fullName",
+              "label": "Full Name"
+            },
+            {
+              "into": "birthDate",
+              "label": "Birth Date"
+            },
+            {
+              "into": "birthplace",
+              "label": "Birthplace"
+            },
+            {
+              "into": "status",
+              "label": "Status"
+            },
+            {
+              "into": "createdAt",
+              "label": "Created"
+            }
+          ],
+          "target": {
+            "role": "table",
+            "strategy": "role"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Search records by exact document number or by name substring. At least one is required.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "documentNumber"
+            ]
+          },
+          {
+            "required": [
+              "nameSubstring"
+            ]
+          }
+        ],
+        "properties": {
+          "documentNumber": {
+            "description": "Exact document number.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "type": "string"
+          },
+          "nameSubstring": {
+            "description": "Part of the full name, at least 2 characters.",
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "mutating": false,
+      "name": "search_records",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "records": {
+            "description": "Matching records, ordered by document number.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "birthDate": {
+                  "description": "Birth date.",
+                  "type": "string"
+                },
+                "birthplace": {
+                  "description": "Birthplace name.",
+                  "type": "string"
+                },
+                "documentNumber": {
+                  "description": "Document number.",
+                  "type": "string"
+                },
+                "fullName": {
+                  "description": "Full name.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Status.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "documentNumber",
+                "fullName",
+                "birthDate",
+                "birthplace",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/records/search"
+        },
+        {
+          "action": "fill",
+          "param": "documentNumber",
+          "target": {
+            "strategy": "label",
+            "value": "Document Number"
+          }
+        },
+        {
+          "action": "fill",
+          "param": "nameSubstring",
+          "target": {
+            "strategy": "label",
+            "value": "Name (substring)"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Search",
+            "role": "button",
+            "strategy": "role"
+          }
+        },
+        {
+          "action": "waitForVisible",
+          "target": {
+            "name": "Search Results",
+            "role": "heading",
+            "strategy": "role"
+          }
+        },
+        {
+          "action": "extractTable",
+          "columns": [
+            {
+              "header": "Document Number",
+              "into": "documentNumber"
+            },
+            {
+              "header": "Full Name",
+              "into": "fullName"
+            },
+            {
+              "header": "Birth Date",
+              "into": "birthDate"
+            },
+            {
+              "header": "Birthplace",
+              "into": "birthplace"
+            },
+            {
+              "header": "Status",
+              "into": "status"
+            }
+          ],
+          "into": "records",
+          "onMissing": "empty",
+          "target": {
+            "role": "table",
+            "strategy": "role"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Change a record's status through the two-step confirmation and return the updated record.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "documentNumber": {
+            "description": "Document number of an existing record.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9-]+$",
+            "type": "string"
+          },
+          "newStatus": {
+            "description": "The status to set.",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "ARCHIVED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentNumber",
+          "newStatus"
+        ],
+        "type": "object"
+      },
+      "mutating": true,
+      "name": "change_record_status",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "documentNumber": {
+            "description": "Document number.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Status after the change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "documentNumber",
+          "status"
+        ],
+        "type": "object"
+      },
+      "steps": [
+        {
+          "action": "goto",
+          "path": "/records/{documentNumber}/change-status"
+        },
+        {
+          "action": "select",
+          "param": "newStatus",
+          "target": {
+            "strategy": "label",
+            "value": "New Status"
+          }
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Continue",
+            "role": "button",
+            "strategy": "role"
+          }
+        },
+        {
+          "action": "waitForUrl",
+          "path": "/records/{documentNumber}/change-status/confirm?newStatus={newStatus}"
+        },
+        {
+          "action": "click",
+          "target": {
+            "name": "Confirm Change",
+            "role": "button",
+            "strategy": "role"
+          }
+        },
+        {
+          "action": "waitForUrl",
+          "path": "/records/{documentNumber}"
+        },
+        {
+          "action": "extractFields",
+          "fields": [
+            {
+              "into": "documentNumber",
+              "label": "Document Number"
+            },
+            {
+              "into": "status",
+              "label": "Status"
+            }
+          ],
+          "target": {
+            "role": "table",
+            "strategy": "role"
+          }
+        }
+      ]
+    }
+  ]
+}

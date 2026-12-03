@@ -43,13 +43,14 @@ The module is pure: no I/O, no browser, no network.
 - REQ-5.2: A path is rejected if it contains a scheme, a leading `//`, a backslash, a `..` segment, whitespace or a control character, or any character outside letters, digits and `/ ? & = % . _ ~ - { }`.
 - REQ-5.3: Every `{placeholder}` names a declared, required input property (`UNKNOWN_PLACEHOLDER`).
 - REQ-5.4: The module provides a template substitution helper that applies `encodeURIComponent` to each value, so a value can never add a path segment, a query parameter or a host.
+- REQ-5.5: The helper rejects, with a typed error and stable code, a missing value, an empty value, and any value that would make a path segment `.` or `..` (browsers resolve those segments, which would leave the intended path).
 
 ### REQ-6: Cross-field validation and error reporting
 *Design: Cross-field Rules, Public API.*
 - REQ-6.1: The rules `DUPLICATE_TOOL_NAME`, `UNKNOWN_PARAM`, `UNKNOWN_PLACEHOLDER`, `UNKNOWN_OUTPUT`, `OUTPUT_NOT_PRODUCED`, `OUTPUT_PRODUCED_TWICE`, `TYPE_MISMATCH`, `REQUIRED_NOT_DECLARED`, `MUTATING_WITHOUT_STEPS` and `STEP_ORDER` are enforced as defined in the design.
 - REQ-6.2: `parseManifest(json)` throws `ManifestError` with a stable `code`; `validateManifest(value)` never throws and returns the issues. Both use one validation routine.
 - REQ-6.3: Every issue has a `path` (JSON-pointer style), a stable `code` and a message. Structural failures use the code `SCHEMA`.
-- REQ-6.4: All issues of a manifest are reported, not only the first.
+- REQ-6.4: All issues of the failing stage are reported, not only the first. Validation has two stages: structure first; cross-field rules run only when the structure is valid, because they need well-formed data.
 
 ### REQ-7: Canonical serialization
 *Design: Canonical Serialization.*
