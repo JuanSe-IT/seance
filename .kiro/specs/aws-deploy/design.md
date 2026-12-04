@@ -118,6 +118,13 @@ A public, free demo must not be easy to take down, even by accident. These chang
 - The container gets shared memory for Chromium: `--shm-size=1g` is the starting value, confirmed or reduced to 512 MB by measurement. The memory cap is re-measured with it. If peak RSS under 2 concurrent calls exceeds 1.3 GB, the instance type changes (parameter only) rather than raising limits blindly.
 - Streamable HTTP through CloudFront is verified by an end-to-end test (`initialize`, `tools/list`, one `tools/call`). If streaming responses fail through CloudFront, the fallback is to terminate TLS on the instance; the rest of the design is unchanged.
 
+### 5. Phase 2: one process, one public port (`apps/server`)
+- **Listeners:** the combined entry runs the legacy app on `127.0.0.1:3000` without hardening (the browser target named by the manifest, as in local development), the MCP runtime on `127.0.0.1:3100`, and the public gateway on `0.0.0.0:8080`. The unit publishes only 8080, as host port 80.
+- **Gateway order:** `GET /healthz`, then the origin secret check (fail-closed), then `POST /mcp` with its own rate limit (120 POST per minute per client, because one tool call is several requests), then the general rate limit, the dashboard's static files at `/`, and the legacy routes at their absolute paths (`/records/*`). Public MCP clients therefore reach `/mcp` only through the distribution, which adds the secret. The origin secret header is not forwarded to the runtime.
+- **Forwarding instead of an in-process handler:** the runtime package exposes its HTTP transport as a server, so the gateway streams `/mcp` to it over loopback. The runtime keeps its own limits (64 KiB body, 2 concurrent calls, queue 8, 45 s per call).
+- **Shared port across image generations:** the unit sets `PORT=8080` (read by the legacy-only image) and `PUBLIC_PORT=8080` (read by the combined image). Automatic rollback to the previous image keeps working across the switch.
+- **Chromium sandbox (D-12):** Chromium's own sandbox does not start under Docker's default seccomp profile with the container's hardening flags (every navigation fails). A custom seccomp profile would mean maintaining a profile file and re-testing it, so the decision is `SEANCE_CHROMIUM_SANDBOX=0`. Chromium runs as a non-root user in a container with no capabilities, `no-new-privileges` and a read-only root filesystem, and it can reach only the manifest's origin through the runtime's confined proxy. A custom profile is the next step if untrusted targets are ever scanned on the hosted version.
+- **Shared memory:** `--shm-size 256m`, from the measurement of 2 concurrent browsers (about 350 MB including the app, within the 1536 MB cap).
 ## Capacity and cost
 
 | Item | Value | Source |

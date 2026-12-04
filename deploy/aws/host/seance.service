@@ -8,21 +8,30 @@ StartLimitIntervalSec=0
 
 [Service]
 # systemd is the only supervisor of the container (no Docker restart policy).
+# Both image generations listen on 8080: the legacy-only image reads PORT, the combined
+# image reads PUBLIC_PORT. Rollback to the previous image therefore works with this unit.
+# Chromium runs without its own sandbox (SEANCE_CHROMIUM_SANDBOX=0): it does not start under
+# Docker's default seccomp profile with these flags; the container itself stays non-root,
+# with no capabilities, no-new-privileges and a read-only root filesystem.
 ExecStartPre=-/usr/bin/docker rm -f seance
 ExecStart=/usr/bin/docker run --rm --name seance \
-  -p 80:3000 \
+  -p 80:8080 \
   --init \
   --memory 1536m --memory-swap 2048m \
   --pids-limit 512 \
   --cap-drop ALL \
   --security-opt no-new-privileges \
-  --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+  --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+  --shm-size 256m \
   --env-file /etc/seance/app.env \
   -e NODE_OPTIONS=--max-old-space-size=512 \
   -e SEANCE_TRUST_PROXY=1 \
   -e SEANCE_REQUIRE_ORIGIN_SECRET=1 \
   -e SEANCE_RATE_LIMIT=1 \
   -e SEANCE_MAX_RECORDS=1000 \
+  -e PORT=8080 \
+  -e PUBLIC_PORT=8080 \
+  -e SEANCE_CHROMIUM_SANDBOX=0 \
   seance:current
 ExecStop=/usr/bin/docker stop -t 20 seance
 Restart=always
