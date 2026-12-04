@@ -27,6 +27,7 @@ beforeAll(async () => {
       body: page('Fixture Site - Home', `<h1>Home</h1>
         <a href="/hostile">Hostile</a> <a href="/dup">Duplicates</a> <a href="/checkbox">Terms</a>
         <a href="/destructive">Danger</a> <a href="/go-away">Leave</a> <a href="/to-metadata">Metadata</a>
+        <a href="/plain-send">Send</a> <a href="/hidden-op">Process</a> <a href="/archive">Archive</a>
         <a href="/items/1/delete">Remove item</a> <a href="/logout">Log out</a> <a href="${out}/secret">Outside link</a>
         <img src="${out}/pixel.png"><script>fetch('${out}/exfil')</script>`)
     },
@@ -55,6 +56,29 @@ beforeAll(async () => {
         <label for="e">Email</label><input id="e" type="email" name="email" required>
         <label for="t">I agree</label><input id="t" type="checkbox" name="agree" required>
         <input type="submit" value="Register user"></form>`)
+    },
+    // Harmless button and heading; only the address, a field name or a hidden field says "delete".
+    '/plain-send': {
+      body: page('Send', `<h2>Message</h2><form method="post" action="/records/5/delete">
+        <label for="m">Message</label><input id="m" name="message" required>
+        <input type="submit" value="Send"></form>`)
+    },
+    '/hidden-op': {
+      body: page('Process', `<h2>Process</h2><form method="post" action="/process">
+        <input type="hidden" name="op" value="delete">
+        <label for="r">Reason</label><input id="r" name="reason" required>
+        <input type="submit" value="Send"></form>`)
+    },
+    // A harmless form whose Confirmation page asks to delete.
+    '/archive': {
+      body: page('Archive', `<h2>Archive note</h2><form method="post" action="/archive/save">
+        <label for="a">Note</label><input id="a" name="note" required>
+        <input type="submit" value="Save note"></form>`)
+    },
+    'POST /archive/save': { status: 302, headers: { location: '/archive/confirm' } },
+    '/archive/confirm': {
+      body: page('Confirm', `<h2>Confirm deletion of the old notes</h2><form method="post" action="/archive/really">
+        <input type="submit" value="Yes"></form>`)
     },
     '/destructive': {
       body: page('Danger', `<h2>Account</h2><form method="post" action="/wipe">
@@ -93,6 +117,20 @@ describe('egress control', () => {
     expect(site.requests).not.toContain('GET /logout');
     expect(site.requests.some((request) => request.startsWith('POST /wipe'))).toBe(false);
     expect(result.warnings.map((warning) => warning.code)).toContain('DESTRUCTIVE_FORM_SKIPPED');
+  });
+
+  it('reads the form address, field names and hidden fields, not only the button and heading', () => {
+    expect(site.requests.some((request) => request.startsWith('POST /records/5/delete'))).toBe(false);
+    expect(site.requests.some((request) => request.startsWith('POST /process'))).toBe(false);
+    const skipped = result.warnings.filter((warning) => warning.code === 'DESTRUCTIVE_FORM_SKIPPED').map((warning) => warning.path);
+    expect(skipped).toEqual(expect.arrayContaining(['/plain-send', '/hidden-op']));
+  });
+
+  it('never clicks a destructive confirmation button, and keeps no tool for that flow', () => {
+    expect(site.requests.some((request) => request.startsWith('POST /archive/save'))).toBe(true);
+    expect(site.requests.some((request) => request.startsWith('POST /archive/really'))).toBe(false);
+    expect(result.warnings).toContainEqual(expect.objectContaining({ code: 'DESTRUCTIVE_FORM_SKIPPED', path: '/archive' }));
+    expect(parseManifest(result.json).tools.some((tool) => tool.steps[0].action === 'goto' && tool.steps[0].path === '/archive')).toBe(false);
   });
 
   it('refuses a target that is not allowed before any request', async () => {

@@ -10,14 +10,13 @@ import { ScanError } from './errors.js';
 import type { ScanWarningCode } from './errors.js';
 import { newScanContext, pathOf } from './browser.js';
 import { followableLink } from './links.js';
-import { formSignature, isConfirmationForm, isFillableRaw, observeForm } from './observe.js';
+import { formSignature, isConfirmationForm, isDestructiveForm, isFillableRaw, observeForm } from './observe.js';
 import type { Observation, ObservedField, ObservedSubmission, PoolEntry } from './observation.js';
 import { probeValue } from './probe-values.js';
 import { readSnapshot } from './snapshot.js';
 import { submitForm } from './submit.js';
-import { redactPath, words } from './text.js';
+import { redactPath } from './text.js';
 import type { ScanEvent, ScanLimits } from './types.js';
-import { containsDestructive } from './vocabulary.js';
 
 export interface CrawlOptions {
   browser: Browser;
@@ -133,7 +132,7 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
           continue;
         }
         signatures.add(signature);
-        if (containsDestructive(words(`${raw.submit?.text ?? ''} ${raw.heading}`))) {
+        if (isDestructiveForm(raw)) {
           options.warn('DESTRUCTIVE_FORM_SKIPPED', 'a form that may delete data or end a session was not submitted', redact(finalPath));
           continue;
         }
@@ -228,6 +227,10 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
       lastNewTokens = plan.newTokens;
       options.emit({ type: 'form-submitted', path: at, status: submission.result.status, confirmations: submission.confirmations.length });
 
+      if (outcome?.destructiveConfirmation) {
+        options.warn('DESTRUCTIVE_FORM_SKIPPED', 'a confirmation that may delete data or end a session was not clicked', at);
+        break;
+      }
       if (submission.ok) {
         if (outcome?.resultIsGet && !visited.has(submission.result.path)) queue.push({ path: submission.result.path, depth: entry.depth + 1 });
         break;

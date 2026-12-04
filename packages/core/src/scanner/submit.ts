@@ -7,10 +7,12 @@ import type { Browser, Page } from 'playwright';
 import type { Target } from '../manifest/target.js';
 import { newScanContext, pathOf } from './browser.js';
 import { buttonCandidates, firstUnique, toLocator } from './locators.js';
-import { formSignature, isConfirmationForm, observeHeadings, observeTable, pageText } from './observe.js';
+import { formSignature, isConfirmationForm, isDestructiveForm, observeHeadings, observeTable, pageText } from './observe.js';
 import type { ObservedForm, ObservedPage, SubmissionStep } from './observation.js';
 import { readSnapshot } from './snapshot.js';
 import type { RawSnapshot } from './snapshot.js';
+import { words } from './text.js';
+import { containsDestructive } from './vocabulary.js';
 
 export interface SubmitPlan {
   origin: string;
@@ -30,6 +32,8 @@ export interface SubmitOutcome {
   result: ObservedPage;
   /** True when the Result page was loaded with GET, so it can be visited again. */
   resultIsGet: boolean;
+  /** True when a Confirmation page looked destructive and its button was not clicked (`ok` is then false). */
+  destructiveConfirmation: boolean;
 }
 
 interface Navigation {
@@ -64,7 +68,14 @@ async function stepOf(page: Page, previousPath: string, navigation: Navigation, 
 
 const failed = (path: string, status: number): SubmitOutcome => {
   const step: SubmissionStep = { path, status, navigated: false, headings: [] };
-  return { ok: false, submitStep: step, confirmations: [], result: { path, status, headings: [], table: null }, resultIsGet: false };
+  return {
+    ok: false,
+    submitStep: step,
+    confirmations: [],
+    result: { path, status, headings: [], table: null },
+    resultIsGet: false,
+    destructiveConfirmation: false
+  };
 };
 
 export async function submitForm(browser: Browser, plan: SubmitPlan): Promise<SubmitOutcome> {
@@ -87,10 +98,16 @@ export async function submitForm(browser: Browser, plan: SubmitPlan): Promise<Su
     const submitStep = await stepOf(page, plan.form.pagePath, navigation, snapshot);
     const confirmations: SubmitOutcome['confirmations'] = [];
     let previousPath = submitStep.path;
+    let destructiveConfirmation = false;
 
     while (navigation.status < 400 && confirmations.length < plan.maxConfirmations) {
       const confirmation = snapshot.forms.length === 1 && isConfirmationForm(snapshot.forms[0]) ? snapshot.forms[0] : null;
       if (!confirmation || !confirmation.submit) break;
+      // A harmless-looking form can lead to "Confirm deletion": never click that button.
+      if (isDestructiveForm(confirmation) || snapshot.headings.some((heading) => containsDestructive(words(heading)))) {
+        destructiveConfirmation = true;
+        break;
+      }
       const buttonTarget = await firstUnique(page, buttonCandidates(pageText(confirmation.submit.text), confirmation.submit.id));
       if (!buttonTarget) break;
       navigation = await clickAndWait(page, buttonTarget, plan.actionTimeoutMs);
@@ -109,11 +126,12 @@ export async function submitForm(browser: Browser, plan: SubmitPlan): Promise<Su
       table: await observeTable(page, snapshot)
     };
     return {
-      ok: navigation.status > 0 && navigation.status < 400 && !sameFormAgain,
+      ok: navigation.status > 0 && navigation.status < 400 && !sameFormAgain && !destructiveConfirmation,
       submitStep,
       confirmations,
       result,
-      resultIsGet: navigation.method === 'GET'
+      resultIsGet: navigation.method === 'GET',
+      destructiveConfirmation
     };
   } finally {
     await context.close();

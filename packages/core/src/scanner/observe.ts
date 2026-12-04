@@ -9,7 +9,8 @@ import { buttonCandidates, fieldCandidates, firstUnique, headingCandidates, tabl
 import { FILLABLE_INPUT_TYPES } from './observation.js';
 import type { FieldKind, ObservedField, ObservedForm, ObservedTable } from './observation.js';
 import type { RawField, RawForm, RawSnapshot } from './snapshot.js';
-import { normalizeText, stripLabelDecorations } from './text.js';
+import { normalizeText, stripLabelDecorations, words } from './text.js';
+import { containsDestructive } from './vocabulary.js';
 
 /** Page text usable as a label or locator: normalized, and '' when longer than 200 characters. */
 export function pageText(raw: string): string {
@@ -33,6 +34,36 @@ export function isFillableRaw(field: RawField): boolean {
 /** A form whose only purpose is to confirm: no field a person fills in, and a submit button. */
 export function isConfirmationForm(form: RawForm): boolean {
   return form.submit !== null && !form.fields.some(isFillableRaw);
+}
+
+/** Words of a name or address, with camelCase split (`deleteRecord` -> delete, record) and percent-escapes decoded. */
+function identifierWords(text: string): string[] {
+  let decoded = text;
+  try {
+    decoded = decodeURIComponent(text);
+  } catch {
+    // Not a valid escape sequence: check the text as written.
+  }
+  return words(decoded.replace(/([a-z0-9])([A-Z])/g, '$1 $2'));
+}
+
+/**
+ * True when a form may delete data or end a session. The check reads every
+ * place a legacy form can say so: the submit text, the heading before the
+ * form, the `action` address (`/records/5/delete` behind a "Send" button),
+ * the field names, and the names and values of hidden fields (`op=delete`,
+ * `_method=DELETE`). Option texts of selects are not read: a status list may
+ * name a state such as "Deleted" without the form deleting anything.
+ */
+export function isDestructiveForm(form: RawForm): boolean {
+  const parts = [
+    form.submit?.text ?? '',
+    form.heading,
+    form.action,
+    ...form.fields.map((field) => field.name),
+    ...form.hiddenFields.flatMap((field) => [field.name, field.value])
+  ];
+  return parts.some((part) => containsDestructive(identifierWords(part)));
 }
 
 /** Method, field names and submit text: two forms with the same signature are the same flow. */

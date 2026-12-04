@@ -95,13 +95,13 @@ To learn what a form returns, the scanner submits it with synthetic values. This
 #### Acceptance Criteria
 
 1. THE Scanner SHALL submit forms only WHERE the caller sets `submitForms: true`; the option has no default.
-2. THE Scanner SHALL NOT submit a form whose name or submit text contains a destructive word, and SHALL record a Scan warning `DESTRUCTIVE_FORM_SKIPPED`.
+2. THE Scanner SHALL NOT submit a form whose heading, submit text, `action` address, field names, or hidden field names and values contain a destructive word, and SHALL record a Scan warning `DESTRUCTIVE_FORM_SKIPPED`.
 3. THE Scanner SHALL derive every Probe value deterministically from the field, the Probe ID and the values already used in the Scan, and every text Probe value SHALL contain the Probe ID.
 4. WHEN a field has the same name as a field submitted earlier in the Scan, THE Scanner SHALL reuse the earlier Probe value, so that a search can find a record the Scan created.
 5. WHEN choosing an option of a select, THE Scanner SHALL prefer the first non-empty option that differs from the preselected option and from the values of the other fields of the same Submission.
 6. THE Scanner SHALL first fill only required fields and fields with a reused value; IF that Submission ends with status 400 or above or shows the same form again, THEN THE Scanner SHALL try once more with every field filled.
 7. THE Scanner SHALL submit forms that change data before forms that only read data, in order of discovery within each group.
-8. WHEN a Submission reaches a Confirmation page, THE Scanner SHALL click its submit button and continue, up to three Confirmation pages.
+8. WHEN a Submission reaches a Confirmation page, THE Scanner SHALL click its submit button and continue, up to three Confirmation pages; IF the Confirmation form or any heading of the page contains a destructive word, THEN THE Scanner SHALL NOT click it, SHALL mark the Submission failed, and SHALL record a Scan warning `DESTRUCTIVE_FORM_SKIPPED`.
 9. THE Scanner SHALL stop submitting at the submission limit and record a Scan warning `SUBMISSION_LIMIT`.
 10. THE Scanner SHALL NOT write Probe values to logs or progress events.
 

@@ -34,7 +34,10 @@ export const STOP_WORDS: ReadonlySet<string> = new Set([
 export const DESTRUCTIVE_WORDS: ReadonlySet<string> = new Set([
   'delete', 'remove', 'destroy', 'erase', 'purge', 'drop', 'wipe', 'truncate', 'reset', 'logout',
   'logoff', 'signout', 'unsubscribe', 'deactivate', 'terminate',
-  'eliminar', 'borrar', 'suprimir', 'salir', 'desactivar'
+  // Noun forms, as on confirmation pages ("Confirm deletion").
+  'deletion', 'removal', 'erasure', 'termination', 'deactivation',
+  'eliminar', 'borrar', 'suprimir', 'salir', 'desactivar',
+  'eliminacion', 'borrado', 'supresion', 'desactivacion'
 ]);
 
 /** Pairs of words that are destructive together ("sign out", "log out"). */

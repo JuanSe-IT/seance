@@ -28,8 +28,12 @@ export interface RawField {
 
 export interface RawForm {
   method: string;
+  /** The `action` attribute as written in the page ('' when absent). */
+  action: string;
   fields: RawField[];
   hidden: number;
+  /** Names and values of hidden or read-only fields (at most 50, each capped at 100 characters). */
+  hiddenFields: { name: string; value: string }[];
   submit: { text: string; id: string } | null;
   heading: string;
 }
@@ -80,11 +84,16 @@ const SNAPSHOT_SCRIPT = `(() => {
   const forms = Array.from(document.forms).map((form) => {
     const fields = [];
     let hidden = 0;
+    const hiddenFields = [];
     for (const el of Array.from(form.elements)) {
       const tag = el.tagName.toLowerCase();
       if (tag !== 'input' && tag !== 'select' && tag !== 'textarea') continue;
       const type = tag === 'input' ? (attr(el, 'type') || 'text').toLowerCase() : tag;
-      if (type === 'hidden' || el.readOnly || !visible(el)) { hidden++; continue; }
+      if (type === 'hidden' || el.readOnly || !visible(el)) {
+        hidden++;
+        if (hiddenFields.length < 50) hiddenFields.push({ name: clean(attr(el, 'name') || '').slice(0, 100), value: clean(el.value).slice(0, 100) });
+        continue;
+      }
       if (NOT_FIELDS.has(type) || el.disabled) continue;
       fields.push({
         tag,
@@ -109,7 +118,15 @@ const SNAPSHOT_SCRIPT = `(() => {
     const submit = button
       ? { text: clean(button.tagName === 'INPUT' ? (button.value || 'Submit') : button.textContent), id: clean(attr(button, 'id') || '') }
       : null;
-    return { method: (attr(form, 'method') || 'get').toLowerCase(), fields, hidden, submit, heading: headingBefore(form) };
+    return {
+      method: (attr(form, 'method') || 'get').toLowerCase(),
+      action: clean(attr(form, 'action') || ''),
+      fields,
+      hidden,
+      hiddenFields,
+      submit,
+      heading: headingBefore(form)
+    };
   });
   const tables = [];
   for (const table of Array.from(document.querySelectorAll('table'))) {
