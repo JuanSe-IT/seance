@@ -1,0 +1,27 @@
+{
+  "entries": [
+    {
+      "durationMs": 412,
+      "result": "pass",
+      "tool": "change_record_status"
+    },
+    {
+      "durationMs": 30000,
+      "errorCode": "STEP_TIMEOUT",
+      "result": "fail",
+      "tool": "create_record"
+    },
+    {
+      "durationMs": 7,
+      "result": "skipped",
+      "tool": "ghost_tool"
+    },
+    {
+      "durationMs": 295,
+      "errorCode": "BUSY",
+      "result": "pass",
+      "tool": "search_records"
+    }
+  ],
+  "sample": true
+}

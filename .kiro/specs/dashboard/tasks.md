@@ -8,8 +8,8 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
 
 ## Tasks
 
-- [ ] 1. First visible page with the sample data
-  - [ ] 1.1 Scaffold the `@seance/dashboard` package in `apps/dashboard`
+- [x] 1. First visible page with the sample data
+  - [x] 1.1 Scaffold the `@seance/dashboard` package in `apps/dashboard`
     - Create `package.json` (name `@seance/dashboard`, `private`, `type: module`, scripts `dev` (`vite`), `build` (`vite build`), `test` (`vitest run --globals --no-coverage`), `test:pbt` (`vitest run --globals --no-coverage pbt`), `typecheck` (`tsc --noEmit`), `lint` matching the other packages); `dependencies` exactly `react` and `react-dom`; dev dependencies `vite` 5.x (the line already installed for Vitest 1.6), `@vitejs/plugin-react` with a peer range including Vite 5, `@types/react`, `@types/react-dom`, `@types/node`, `@seance/core` (`*`), and `vitest`, `fast-check`, `@fast-check/vitest`, `typescript` at the versions used by the other packages
     - Add `@fontsource/cardo` and `@fontsource-variable/inter` as dev dependencies pinned to exact versions (no range); confirm each package ships a `LICENSE` file with the SIL Open Font License 1.1 text and a Latin-subset stylesheet (Cardo weight 400, Inter variable weight axis)
     - Create `tsconfig.json` (strict, ESM, `moduleResolution` bundler, `jsx: react-jsx`, DOM lib, `verbatimModuleSyntax: true`, includes `src`, `build`, `vite.config.ts`)
@@ -52,7 +52,7 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - `src/model/copy-text.ts`: `copyText(text, clipboard, selectFallback)` that never rejects, returns `'copied'` or `'manual'`, and calls the fallback only for `'manual'`
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 9.3, 9.4, 9.5, 9.6_
 
-  - [ ] 1.8 Implement the content components in `src/components/`
+  - [x] 1.8 Implement the content components in `src/components/`
     - `badge.tsx` (status word plus filled, outlined or dashed style, and a `tone` of `ok`, `bad`, `neutral` or `accent`; `ok` and `bad` prefix the word with `✓` or `✗` in an `aria-hidden="true"` span), `error-panel.tsx` (`role="alert"`, file name, error code, fixed explanation, optional pointer to `seance exorcise` for the report)
     - `hero.tsx` (title "Séance", tagline, "Try the legacy app" link to `/records/search`, link to `/records/create`)
     - `target-section.tsx` (name, `baseUrl` as plain text, tool count, `<time datetime>`)
@@ -66,13 +66,13 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - For the example fallback, show the "Example URL" label and the Serve Command next to the HTTP snippet
     - _Requirements: 8.4, 8.8, 8.9, 8.10, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
 
-  - [ ] 1.10 Implement `src/app.tsx` and `src/main.tsx`
+  - [x] 1.10 Implement `src/app.tsx` and `src/main.tsx`
     - `App` takes `manifest`, `report`, `mcpUrlSetting`, `origin` as props, renders `<header>` (hero), `<main>` with the sections, and `<footer>` with the MIT license line; no effects, fetches, dynamic imports or timers
     - Manifest error: hero, manifest error panel, connect section only; report error: all sections with the error panel inside the exorcism section
     - `main.tsx`: the only caller of `loadDataTexts`, `parseManifestText` and `parseReportText`; mounts `App` with `import.meta.env.VITE_MCP_URL` and `window.location.origin`; imports `./styles/fonts.js` and then the theme CSS
     - _Requirements: 3.3, 3.4, 3.6, 11.9, 12.6, 13.1_
 
-  - [ ] 1.11 Implement the bundled fonts and `src/styles/theme.css` per the Visual design section of `design.md`
+  - [x] 1.11 Implement the bundled fonts and `src/styles/theme.css` per the Visual design section of `design.md`
     - `src/styles/fonts.ts` imports the Latin-subset stylesheets of `@fontsource/cardo` (weight 400) and `@fontsource-variable/inter`
     - Palette: declare every Visual design token on `:root` with its exact value (`--bg`, `--bg-glow`, `--bg-mid`, `--bg-edge`, `--surface`, `--surface-raised`, `--text`, `--text-2`, `--text-dim`, `--text-muted`, `--gold`, `--ember`, `--ok`, `--bad`, `--line-gold`, `--line`, `--line-strong`, `--line-ok`, `--line-bad`); remove the previous accent; `--gold` is the only accent; `--ok`/`--bad` only in pass, fail and error rules; `--ember` only in the background gradient; no `#ffffff` text and no `#000000` card or panel
     - Type: serif stack `"Cardo", "Iowan Old Style", Georgia, serif` for the wordmark (upper case, `letter-spacing: .2em` with equal left padding, `clamp()` size about 64 px on desktop that fits at 360 px) and titles (sentence case, line-height 1.05, `.03em`); sans stack `"Inter", system-ui, -apple-system, "Segoe UI", sans-serif` for body 300, kickers 500 15 px `.16em` upper case gold, tagline 300 `--text-dim`, badges 300 16 px; monospace `ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace` for tool names, field names, error codes and `<pre>`; no `@import` and no external `url(` in `theme.css`
@@ -83,18 +83,18 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - `:focus-visible` 2 px `--gold` outline on `a`, `button`, `summary` and `pre[tabindex]`; `max-width: 639px` media query for a single column and stacked tables
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.11, 11.12, 11.13, 11.14, 11.15, 11.16, 11.17, 13.1, 13.12_
 
-  - [ ] 1.12 Wire root scripts, build and commit
+  - [x] 1.12 Wire root scripts, build and commit
     - Add root scripts `build` (`npm run build --workspaces --if-present`) and `test:pbt` (`npm run test:pbt --workspaces --if-present`), keeping the existing `lint`, `typecheck` and `test`
     - Run `npm run build -w @seance/dashboard` and confirm `apps/dashboard/dist/index.html` exists and references assets with `./assets/...`, and that the Cardo and Inter `.woff2` files are emitted under `dist/assets/` and referenced from the built CSS with relative URLs
     - Run `npm run lint`, `npm run typecheck` and `npm test`; all pass
     - Check `git status --short` and the staged file list, then create a local commit `feat(dashboard): static page from bundled manifest and sample report`; no push
     - _Requirements: 1.1, 1.2, 12.1, 12.2, 12.3_
 
-  - [ ] 1.13 Checkpoint: run lint, typecheck, test; ensure all pass
+  - [x] 1.13 Checkpoint: run lint, typecheck, test; ensure all pass
     - Run `npm run lint`, `npm run typecheck` and `npm test`; ask the user if questions arise.
 
 - [ ] 2. Render and data consistency tests
-  - [ ] 2.1 Write the static render test in `src/app.test.tsx`
+  - [x] 2.1 Write the static render test in `src/app.test.tsx`
     - Keep a Sample Report fixture with the tests (for example `src/__fixtures__/sample-report.json`), not in `data/`; include one `pass` entry carrying an `errorCode`
     - Render with `renderToStaticMarkup(<App/>)` in Node using the parsed reference manifest and the fixture, `mcpUrlSetting=""`, `origin="https://example.test"`
     - Assert: every tool name; exactly one closed `<details>` per tool with summary "Raw JSON Schema"; each snippet's text, escaped with an `escapeHtmlText` helper, inside a `<pre tabindex="0">`, including `https://example.test/mcp`; a "Copy" button, hint and polite live region per snippet; status words, durations and error codes per row (the `pass` entry's code renders without error); the overall badge; the "Sample report" label; and no label for the same fixture rewritten without `sample`
@@ -106,7 +106,7 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - Assert warnings: a report with an unknown tool, a duplicate and a malformed entry renders each warning; 201 entries render "1 entries beyond the limit were not read"
     - _Requirements: 1.1, 1.2, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.8, 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 6.10, 6.11, 7.2, 7.6, 7.11, 7.12, 7.13, 8.4, 8.7, 8.8, 8.9, 8.10, 9.1, 9.2, 11.4, 11.9, 11.10, 15.4_
 
-  - [ ] 2.2 Write the bundled data consistency test in `src/bundled-data.test.ts`
+  - [x] 2.2 Write the bundled data consistency test in `src/bundled-data.test.ts`
     - `data/manifest.json` deep-equals `packages/core/examples/legacy-manifest.json` and passes `parseManifest` from `@seance/core` (runtime import allowed in tests)
     - Every tool named in `data/exorcism-report.json` exists in `data/manifest.json`
     - Make no assertion about the `sample` key, so a real report passes unchanged
@@ -132,7 +132,7 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - Layout and motion: the `:focus-visible` rule with a 2 px `--gold` outline on `a`, `button`, `summary` and `pre[tabindex]`; the `max-width: 639px` single-column rule with 18 px panel padding; the vignette is `position: fixed`, `pointer-events: none` and stacked below content; only the wordmark has a `text-shadow`; no `@keyframes` or `animation`; the only `transition` is on the card rule, lists `box-shadow` and `border-color`, and lasts 150 to 250 ms; the reduced-motion block removes it
     - _Requirements: 11.1, 11.2, 11.3, 11.5, 11.7, 11.8, 11.11, 11.12, 11.14, 11.15, 11.16, 11.17, 13.1, 13.12_
 
-  - [ ] 2.6 Run the dashboard tests and commit
+  - [x] 2.6 Run the dashboard tests and commit
     - Run `npm test -w @seance/dashboard`; fix code, not tests, for any failure
     - Create a local commit `test(dashboard): render, data consistency, source rule and theme tests`; no push
     - _Requirements: 15.1, 15.2, 15.3_
