@@ -17,13 +17,21 @@ function listenOn(handler: RequestListener, port: number, host: string): Promise
     server.listen({ port, host, ipv6Only: host === '::1' }, () => resolve(server));
   });
 }
+/** Errors meaning "this host has no such address family", not a real failure. */
+const UNAVAILABLE_FAMILY = new Set(['EADDRNOTAVAIL', 'EAFNOSUPPORT']);
+/**
+ * 127.0.0.1 is required. ::1 is used when the host has IPv6 loopback; containers
+ * started with IPv6 disabled have no ::1, and then `localhost` cannot resolve to it.
+ */
 export async function listenLoopback(handler: RequestListener, port: number): Promise<Server[]> {
-  const servers: Server[] = [];
+  const servers = [await listenOn(handler, port, '127.0.0.1')];
   try {
-    for (const host of LOOPBACK_HOSTS) servers.push(await listenOn(handler, port, host));
+    servers.push(await listenOn(handler, port, '::1'));
   } catch (error) {
-    for (const s of servers) s.close();
-    throw error;
+    if (!UNAVAILABLE_FAMILY.has((error as NodeJS.ErrnoException).code ?? '')) {
+      for (const s of servers) s.close();
+      throw error;
+    }
   }
   return servers;
 }

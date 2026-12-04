@@ -6,6 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { listenLoopback } from '../src/loopback.js';
 
 describe('listenLoopback', () => {
+  it('rethrows a real listen error (port in use) instead of skipping it', async () => {
+    const first = await listenLoopback((_req, res) => res.end('a'), 0);
+    const port = (first[0].address() as AddressInfo).port;
+    try {
+      await expect(listenLoopback((_req, res) => res.end('b'), port)).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    } finally {
+      for (const s of first) s.close();
+    }
+  });
+
   it('answers on 127.0.0.1 and on ::1, bound to loopback addresses only', async () => {
     const probe = await listenLoopback((_req, res) => res.end('ok'), 0).catch(() => null);
     expect(probe).not.toBeNull();
