@@ -1,0 +1,173 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. First visible page with the sample data": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796361615101
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796364967452
+      }
+    ],
+    "1.1 Scaffold the `@seance/dashboard` package in `apps/dashboard`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796361618209
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796361897984
+      }
+    ],
+    "1.2 Add the committed data copies in `apps/dashboard/data/`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796361957168
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362377369
+      }
+    ],
+    "1.3 Implement shared model helpers": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796361957900
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362378152
+      }
+    ],
+    "1.4 Implement manifest loading": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362410753
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362459171
+      }
+    ],
+    "1.5 Implement report parsing in `src/model/parse-report.ts`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362411583
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362460288
+      }
+    ],
+    "1.6 Implement tool and report view models": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362516805
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362571861
+      }
+    ],
+    "1.7 Implement connection view models and copy logic": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362517265
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362573274
+      }
+    ],
+    "1.8 Implement the content components in `src/components/`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362611137
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362691476
+      }
+    ],
+    "1.9 Implement the connect section in `src/components/connect-section.tsx`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362611876
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362692275
+      }
+    ],
+    "1.11 Implement `src/styles/theme.css`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362612376
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362693846
+      }
+    ],
+    "1.10 Implement `src/app.tsx` and `src/main.tsx`": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362711775
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362765425
+      }
+    ],
+    "1.12 Wire root scripts, build and commit": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796362766006
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796364308373
+      }
+    ],
+    "1.13 Checkpoint: run lint, typecheck, test; ensure all pass": [
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796364308878
+      },
+      {
+        "executionId": "ed4e9e05-a8c0-44d0-83d5-17cb74ee2217",
+        "chatSessionId": "sess_96ccc8b9-07cf-42bb-94f2-528980f20bb6",
+        "timestamp": 1796364967277
+      }
+    ]
+  }
+}
