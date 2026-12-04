@@ -70,13 +70,21 @@ export function requireOriginSecret(secret: string) {
  *   secret has at least 32 characters, so a missing secret can never leave the app open.
  * @throws SecurityConfigError when the check is required but the secret is missing or short
  */
-export function applySecurity(app: Express, env: NodeJS.ProcessEnv = process.env): void {
+/**
+ * Returns the configured origin secret ('' when none), enforcing the fail-closed rule.
+ * @throws SecurityConfigError when SEANCE_REQUIRE_ORIGIN_SECRET=1 and the secret is missing or short
+ */
+export function resolveOriginSecret(env: NodeJS.ProcessEnv = process.env): string {
   const secret = env.SEANCE_ORIGIN_SECRET ?? '';
   if (env.SEANCE_REQUIRE_ORIGIN_SECRET === '1' && secret.length < MIN_ORIGIN_SECRET_LENGTH) {
     throw new SecurityConfigError(
       `SEANCE_ORIGIN_SECRET must have at least ${MIN_ORIGIN_SECRET_LENGTH} characters when SEANCE_REQUIRE_ORIGIN_SECRET=1`
     );
   }
+  return secret;
+}
+export function applySecurity(app: Express, env: NodeJS.ProcessEnv = process.env): void {
+  const secret = resolveOriginSecret(env);
   app.disable('x-powered-by');
   if (env.SEANCE_TRUST_PROXY === '1') {
     app.set('trust proxy', 1);

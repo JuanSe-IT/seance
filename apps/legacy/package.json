@@ -2,6 +2,9 @@
   "name": "@seance/legacy",
   "version": "0.1.0",
   "type": "module",
+  "exports": {
+    ".": "./src/public-api.ts"
+  },
   "private": true,
   "description": "Registro Civil 1999 - Legacy demo application for Séance",
   "scripts": {
