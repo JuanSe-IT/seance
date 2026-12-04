@@ -1,0 +1,20 @@
+{
+  "name": "@seance/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Single-container entry: legacy target, MCP runtime and public gateway",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "vitest run --no-coverage",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo 'Lint not configured yet'"
+  },
+  "dependencies": {
+    "@seance/core": "*",
+    "@seance/legacy": "*",
+    "@seance/mcp-runtime": "*",
+    "express": "^4.18.0"
+  },
+  "license": "MIT"
+}
