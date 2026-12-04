@@ -1,20 +1,19 @@
 {
   "entries": [
     {
-      "durationMs": 412,
+      "durationMs": 424,
       "result": "pass",
       "tool": "change_record_status"
     },
     {
-      "durationMs": 368,
+      "durationMs": 553,
       "result": "pass",
       "tool": "create_record"
     },
     {
-      "durationMs": 295,
+      "durationMs": 353,
       "result": "pass",
       "tool": "search_records"
     }
-  ],
-  "sample": true
+  ]
 }

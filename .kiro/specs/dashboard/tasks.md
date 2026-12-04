@@ -138,6 +138,7 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - _Requirements: 15.1, 15.2, 15.3_
 
 - [ ] 3. Property-based tests (fast suite, at least 100 runs each)
+  - Deferred: the property-based tests are not written yet; the render test covers every tool once, the mutating badge, the sample label and the example URL by example
   - [ ] 3.1 Write shared arbitraries in `src/model/test-arbitraries.ts`
     - Renderable manifests with 1 to 10 tools, scalar and list properties, optional `required` and `anyOf`; reports mixing known, unknown, duplicate and malformed entries in both top-level forms, with `sample` absent or any JSON value; settings and origins (`http(s)` origins, `"null"`, other opaque strings); strings with HTML-like markers; imported only by tests
     - _Requirements: 1.4, 2.1, 2.2, 7.4, 8.5, 10.1_
@@ -197,6 +198,7 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
     - Run `npm run lint`, `npm run typecheck` and `npm test`; ask the user if questions arise.
 
 - [ ] 4. Build-time security checks and error boundary
+  - Deferred except the CSP meta plugin (`build/csp.ts`), the font license plugin (`build/font-licenses.ts`) and the escaped-text render test; the post-build scan, the error boundary and their unit tests are not written yet
   - [ ] 4.1 Implement the CSP plugin in `build/csp.ts`
     - Export `CSP_POLICY` (including `font-src 'self'`) and `cspMetaPlugin()` with `apply: 'build'` and a `transformIndexHtml` returning one `head-prepend` meta descriptor; register it in `vite.config.ts`
     - _Requirements: 13.1, 13.2, 13.3, 13.9_
@@ -240,7 +242,8 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
   - [ ] 4.10 Checkpoint: run lint, typecheck, test; ensure all pass
     - Run `npm run lint`, `npm run typecheck` and `npm test`; ask the user if questions arise.
 
-- [ ] 5. Replace `apps/dashboard/data/exorcism-report.json` with the real report from `seance exorcise --include-mutating` against the local legacy app, rebuild, and confirm the Sample report label is gone
+- [x] 5. Replace `apps/dashboard/data/exorcism-report.json` with the real report from `seance exorcise --include-mutating` against the local legacy app, rebuild, and confirm the Sample report label is gone
+  - Result: the report from `seance exorcise --include-mutating` (three tools, all pass) replaced the sample; the built page shows no Sample report label; render and consistency tests pass unchanged
   - Start the legacy app on `localhost` in the background with its package start script and wait until it answers
   - Run `node packages/mcp-runtime/bin/seance.mjs exorcise --manifest packages/core/examples/legacy-manifest.json --fixtures packages/mcp-runtime/fixtures/legacy-exorcism.json --report apps/dashboard/data/exorcism-report.json --include-mutating --allow-local-target localhost` (drop `--allow-local-target` only if the command rejects it); stop the legacy app afterwards
   - Confirm the new file has no `sample` key and one entry per manifest tool; run `npm run build -w @seance/dashboard` and confirm the built page no longer contains "Sample report"
@@ -248,7 +251,8 @@ All commits are local Conventional Commits that stage explicit paths. Nothing is
   - Create a local commit `chore(dashboard): bundle a real exorcism report`; no push
   - _Requirements: 2.2, 7.12, 15.3_
 
-- [ ] 6. Manual check at a 360 px viewport
+- [x] 6. Manual check at a 360 px viewport
+  - Result (Chromium, 360 px and 1280 px): no page-level horizontal scroll; Cardo and Inter load from the page's own files under the CSP; no console errors
   - Serve `apps/dashboard/dist` locally, open it in a browser's responsive mode at 360 px width, and scroll through every section, including expanded "Raw JSON Schema" blocks and the snippets
   - Pass condition: no page-level horizontal scroll; `<pre>` blocks scroll inside their own box; the wordmark "SÉANCE" fits on one line without clipping; the browser's network panel shows the Cardo and Inter `.woff2` files loaded from the page's own `assets/` folder and no request to another origin
   - Record the result (pass or fail, browser used, any element that overflowed) as a note under this task; on failure, fix `theme.css` and re-check
