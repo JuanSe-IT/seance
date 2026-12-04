@@ -93,6 +93,7 @@ export function compile(observation: Observation, options: CompileOptions): Comp
     }
     names.add(tool.name);
     tools.push(tool);
+    warnings.push(...outcome.warnings);
   });
 
   if (tools.length === 0) {

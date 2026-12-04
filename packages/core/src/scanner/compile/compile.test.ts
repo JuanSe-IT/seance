@@ -99,6 +99,24 @@ describe('skipping forms', () => {
     expect(create.steps.map((step) => step.action)).toContain('waitForVisible');
   });
 
+  it('drops a page pattern that fails the safety rule, keeps maxLength and warns, so the manifest stays valid', () => {
+    const observation = legacyObservation('Qwerty');
+    // Three variable quantifiers: over the cap of two.
+    const field = observation.forms[0].fields.find((entry) => entry.name === 'documentNumber')!;
+    Object.assign(field, { pattern: '\\d{1,3}-\\d{1,4}-\\d{1,4}', maxLength: 14 });
+    const result = compile(observation, { generatedAt });
+    expect(result.manifest.tools.map((tool) => tool.name)).toEqual(['create_record', 'search_records', 'change_record_status']);
+    expect(result.manifest.tools[0].inputSchema.properties.documentNumber).toEqual({
+      type: 'string',
+      description: 'Document Number.',
+      maxLength: 14
+    });
+    expect(result.warnings).toEqual([expect.objectContaining({ code: 'PATTERN_DROPPED', path: '/records/create' })]);
+    expect(result.warnings[0].message).toContain('documentNumber');
+    expect(result.warnings[0].message).not.toContain('\\d');
+    expect(parseManifest(result.json).tools).toHaveLength(3);
+  });
+
   it('drops a tool whose locator would carry a synthetic value', () => {
     const observation = legacyObservation('Qwerty');
     observation.forms[2].fields[0].target = { strategy: 'label', value: 'New status for SeanceQwertyA' };

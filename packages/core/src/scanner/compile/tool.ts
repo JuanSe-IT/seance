@@ -23,7 +23,8 @@ import { templatePath } from './templates.js';
 
 const MAX_QUOTED = 80;
 
-export type ToolOutcome = { ok: true; tool: Tool } | { ok: false; warning: ScanWarning };
+/** A compiled tool may still carry warnings, such as a page pattern that was dropped. */
+export type ToolOutcome = { ok: true; tool: Tool; warnings: ScanWarning[] } | { ok: false; warning: ScanWarning };
 
 export interface ToolContext {
   observation: Observation;
@@ -114,11 +115,14 @@ export function compileTool(formIndex: number, submission: ObservedSubmission, c
 
   // Inputs from the form's fields.
   const paramOf = new Map<number, string>();
+  const droppedPatterns: string[] = [];
   for (const { field, index } of fields) {
     const name = uniquePropertyName(basePropertyName(field.name, field.label, index), used);
     used.add(name);
     paramOf.set(index, name);
-    properties[name] = inferProperty(field).property;
+    const inferred = inferProperty(field);
+    properties[name] = inferred.property;
+    if (inferred.patternDropped) droppedPatterns.push(name);
     if (field.required) required.push(name);
   }
 
@@ -228,6 +232,12 @@ export function compileTool(formIndex: number, submission: ObservedSubmission, c
   if (JSON.stringify(tool).toLowerCase().includes(probeId.toLowerCase())) {
     return fail('PROBE_VALUE_LEAK', 'the tool would contain a synthetic value', at, probeId);
   }
-  return { ok: true, tool };
+  // The page's pattern text is not quoted: it is untrusted and the property name is enough to find it.
+  const warnings: ScanWarning[] = droppedPatterns.map((property) => ({
+    code: 'PATTERN_DROPPED',
+    message: `the pattern of input "${property}" was dropped: it does not compile, is too long or could make matching slow; maxLength is kept`,
+    path: redactPath(at, probeId)
+  }));
+  return { ok: true, tool, warnings };
 }
 
