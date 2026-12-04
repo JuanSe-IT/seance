@@ -1,0 +1,42 @@
+{
+  "name": "@seance/mcp-runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "MCP server that runs a Spirit Manifest deterministically in a real browser",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "seance": "./bin/seance.mjs"
+  },
+  "scripts": {
+    "test": "vitest run --globals --no-coverage --exclude \"**/*.integration.test.ts\"",
+    "test:pbt": "vitest run --globals --no-coverage --exclude \"**/*.integration.test.ts\" --testNamePattern=\"pbt\"",
+    "test:integration": "vitest run --globals --no-coverage integration",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "serve": "tsx src/cli.ts serve",
+    "lint": "echo 'Lint not configured yet'"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@seance/core": "*",
+    "ajv": "8.20.0",
+    "playwright": "1.58.0"
+  },
+  "devDependencies": {
+    "@fast-check/vitest": "^0.1.0",
+    "@types/node": "^24.19.4",
+    "fast-check": "^3.15.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,11 @@
+{
+  "change_record_status": { "documentNumber": "EX-{{unique}}", "newStatus": "SUSPENDED" },
+  "create_record": {
+    "birthDate": "15/03/1985",
+    "birthplace": "03",
+    "documentNumber": "EX-{{unique}}",
+    "fullName": "Elena Exorcista",
+    "status": "ACTIVE"
+  },
+  "search_records": { "documentNumber": "EX-{{unique}}" }
+}
