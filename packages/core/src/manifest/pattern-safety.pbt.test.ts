@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { patternProblem } from './pattern-safety.js';
+import { DATE_MASKS } from '../scanner/probe-values.js';
 
 describe('pattern safety examples', () => {
   it.each([
@@ -22,6 +23,10 @@ describe('pattern safety examples', () => {
     // Found by the timing property below: three adjacent overlapping quantifiers backtrack in cubic time.
     ['a*[^x]*\\w{2}\\w*', 'too-many-quantifiers'],
     ['\\w{1,50}\\w{1,50}\\w{1,50}', 'too-many-quantifiers'],
+    // Short ranges multiply too: seven `\w{0,10}` then `!` take seconds on 70 characters.
+    [`^${'\\w{0,10}'.repeat(7)}!$`, 'too-many-quantifiers'],
+    ['^\\d{1,10}-\\d{1,10}-\\d{1,10}$', 'too-many-quantifiers'],
+    ['a?b?c?', 'too-many-quantifiers'],
     ['(a', 'unbalanced'],
     ['a)', 'unbalanced'],
     ['[abc', 'unbalanced']
@@ -40,16 +45,23 @@ describe('pattern safety examples', () => {
     '\\(\\d+\\)',
     '^\\d{3}-\\d{4}$',
     'x{2,5}y*',
-    '^\\d{1,10}-\\d{1,10}-\\d{1,10}$',
+    '^\\d{1,10}-\\d{1,10}$',
+    '^\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}$',
     '^[^@]+@[^@]+$',
     '(?:a|b)'
   ])('accepts %s', (pattern) => {
     expect(patternProblem(pattern)).toBeNull();
   });
+
+  it('accepts every date mask pattern the scanner writes', () => {
+    for (const { pattern } of DATE_MASKS) expect(patternProblem(pattern), pattern).toBeNull();
+  });
 });
 
 const atom = fc.constantFrom('a', 'b', '\\d', '[a-z]', '.', '\\w', '[^x]');
-const quantifier = fc.constantFrom('', '', '*', '+', '?', '{2}', '{1,3}', '{2,}');
+const quantifier = fc.constantFrom('', '', '*', '+', '?', '{2}', '{1,3}', '{0,10}', '{2,}');
+/** Quantifiers whose repeat count varies; each one counts toward the cap. */
+const variableQuantifier = fc.constantFrom('*', '+', '?', '{1,3}', '{0,10}', '{2,}', '*?', '{0,10}?');
 
 /** Small random regular expressions built from atoms, groups, alternations and quantifiers. */
 const patternArb: fc.Arbitrary<string> = fc.letrec((tie) => ({
@@ -87,6 +99,13 @@ describe('pbt pattern safety', () => {
       }
     }
   );
+
+  test.prop([fc.array(fc.tuple(atom, variableQuantifier), { minLength: 3, maxLength: 15 }), fc.constantFrom('', '!', '$')], {
+    numRuns: 400
+  })('a chain of three or more variable quantifiers is always rejected, whatever their ranges', (terms, tail) => {
+    const pattern = `^${terms.map(([a, q]) => a + q).join('')}${tail}`;
+    expect(patternProblem(pattern)).toBe('too-many-quantifiers');
+  });
 
   test.prop([patternArb], { numRuns: 400 })('a repeated group that contains a quantifier is always rejected', (body) => {
     // `(?:`, `(?=`, `(?<name>` start with `?` but are not quantifiers; remove them before looking.

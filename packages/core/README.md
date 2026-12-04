@@ -48,7 +48,7 @@ Zod's converter represents strict objects as `additionalProperties: false`, disc
 ## Limits
 
 - Schema patterns are structural. `^\d{2}/\d{2}/\d{4}$` accepts `31/02/2000`; the legacy server rejects it, and the tool fails safely (a navigation with status 400 or above fails the step). Calendar validity is application logic.
-- A `pattern` must come with a `maxLength` of at most 200, and patterns with repeated groups that contain a quantifier or an alternation (`(a+)+`), backreferences, or more than two long-range quantifiers (`*`, `+`, `{n,}`, `{n,m}` with m above 10) are rejected, because they can make matching take exponential or high polynomial time. The check is static; a manifest is still trusted configuration.
+- A `pattern` must come with a `maxLength` of at most 200, and patterns with repeated groups that contain a quantifier or an alternation (`(a+)+`), backreferences, or more than two variable quantifiers (`?`, `*`, `+`, `{n,}`, `{n,m}` with m > n) are rejected, because they can make matching take exponential or high polynomial time. The check is static; a manifest is still trusted configuration.
 - Inputs are flat objects of scalars.
 
 ## Scripts

@@ -363,5 +363,5 @@ For a Target that redirects to another local origin, that origin receives no req
 ## Findings During Implementation
 
 - **Content tables in layout tables.** On the demo application the role `table` matches both the layout table and the content table on every page, so a role locator is never unique there. The table candidates therefore include nesting and class selectors (`table table`, `table.results-table`), and the reference manifest uses them.
-- **Page patterns are untrusted.** A `pattern` attribute copied from a page is a regular expression written by someone else. It passes the same static safety check as manifest patterns (no repeated risky groups, no backreferences, at most two long-range quantifiers) and always comes with a `maxLength`; otherwise it is dropped with `PATTERN_DROPPED`.
+- **Page patterns are untrusted.** A `pattern` attribute copied from a page is a regular expression written by someone else. It passes the same static safety check as manifest patterns (no repeated risky groups, no backreferences, at most two variable quantifiers) and always comes with a `maxLength`; otherwise it is dropped with `PATTERN_DROPPED`.
 - **Control characters in page text.** A label made only of a control character produced an invalid description. Every text is normalized again where it enters a description or a label, not only in the snapshot.
