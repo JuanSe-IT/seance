@@ -8,7 +8,7 @@ Many business systems still run as server-rendered web apps from another era: fo
   - `/` is the dashboard: the resurrected app, its tools, the exorcism results and client configuration.
   - `/records/search` is the resurrected legacy app, Registro Civil 1999.
   - `/mcp` is the MCP endpoint (Streamable HTTP, `POST` only). MCP clients connect through this public URL: `https://d2f9ohnw7q35gn.cloudfront.net/mcp`. The origin behind CloudFront is not reachable directly.
-- Video: (link added at submission)
+- Video: https://youtu.be/f-aqRXdJ1c0
 - License: MIT
 
 ## How it works
