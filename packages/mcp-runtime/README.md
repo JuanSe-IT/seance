@@ -31,11 +31,17 @@ One entry per tool, sorted by name, canonical JSON. `result` is `pass`, `fail` o
 
 - Every browser request goes through a local origin proxy that forwards only requests for the target origin, to the addresses resolved and checked at startup. A Playwright route handler sees only the first URL of a redirect chain; the proxy sees every hop, so a same-origin URL that redirects elsewhere fails with `NAVIGATION_FAILED`. A context route handler enforces the same rule as a second layer.
 - One browser process, a new context per call, closed in `finally`; downloads, permissions, service workers and extra windows are disabled.
-- At most 2 calls run at once (8 queued); the call budget includes queue time.
+- At most 2 calls run at once (8 queued); the call budget (45 s by default) includes queue time and ends before the 60 s origin timeout of the CDN in front of the hosted `/mcp`.
+- A manifest with a pattern that can backtrack exponentially (for example `^(a+)+$`) is refused by `parseManifest`, so the server never starts with it.
 
 ## Chromium sandbox
 
-Chromium runs with its own sandbox by default. `SEANCE_CHROMIUM_SANDBOX=0` disables it, which is needed only when the process runs as root in a container (Chromium refuses to sandbox as root). Run as the non-root `pwuser` of the Playwright image to keep the sandbox on.
+Chromium runs with its own sandbox by default. The sandbox creates a user namespace, which Docker's default seccomp profile refuses even for a non-root user; as root, Chromium refuses to sandbox at all. When the browser cannot start, `seance serve` stops with `BROWSER_UNAVAILABLE` and logs `{"event":"browser_launch_failed","cause":"..."}`.
+
+In a container, choose one:
+
+- **Keep the sandbox (preferred):** run as the image's non-root `pwuser` with Playwright's seccomp profile (Docker's default profile plus `clone`, `setns` and `unshare`): `--user pwuser --security-opt seccomp=seccomp_profile.json`.
+- **Disable it:** set `SEANCE_CHROMIUM_SANDBOX=0`. Without the sandbox, a compromised renderer runs with the container user's rights and can open network connections without going through the origin proxy. What remains is the container itself: non-root user, no capabilities, `no-new-privileges`, read-only filesystem, memory cap, and no route to the instance metadata service. Acceptable only when the target is trusted, such as the demo application with fictional data.
 
 ## Verification notes
 

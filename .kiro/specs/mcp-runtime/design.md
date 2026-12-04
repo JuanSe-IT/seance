@@ -117,7 +117,7 @@ A locator that resolves to more than one element fails with `TARGET_NOT_FOUND` (
 
 ### Browser lifecycle
 
-One Chromium process is launched lazily on the first Call and reused. Each Call creates a new `BrowserContext` with downloads disabled, no permissions, `serviceWorkers: 'block'` and a route handler on the context that continues a request only when its URL has the Target origin and an `http:`/`https:` scheme, and aborts it otherwise (this also covers redirects, which are new requests). The context is closed in a `finally` block. A `disconnected` event on the browser clears the reference, so the next Call launches a new one. A Call running when the browser disconnects fails with `NAVIGATION_FAILED` (6.8). Pages cannot open new windows, and the context denies downloads and permission prompts (6.5). On shutdown the runtime closes every open context and then the browser (6.9).
+One Chromium process is launched at startup by a probe (open and close one context) and reused; if the probe fails, startup stops with `BROWSER_UNAVAILABLE` (6.10), so a container whose browser cannot run goes unhealthy instead of serving tools that always fail. A launch failure is logged once as `{"event":"browser_launch_failed","cause":"..."}`, where the cause is a fixed hint (sandbox unavailable, browser not installed) or the first line of the error with URLs removed (6.11). Each Call creates a new `BrowserContext` with downloads disabled, no permissions, `serviceWorkers: 'block'` and a route handler on the context that continues a request only when its URL has the Target origin and an `http:`/`https:` scheme, and aborts it otherwise (this also covers redirects, which are new requests). The context is closed in a `finally` block. A `disconnected` event on the browser clears the reference, so the next Call launches a new one. A Call running when the browser disconnects fails with `NAVIGATION_FAILED` (6.8). Pages cannot open new windows, and the context denies downloads and permission prompts (6.5). On shutdown the runtime closes every open context and then the browser (6.9).
 
 **Retry.** When a read-only Call fails with `STEP_TIMEOUT` and the Call budget has time left, the Executor wrapper runs the whole Call once more in a new context. The retry shares the original Call budget and never applies to a mutating Tool, because repeating a mutation could duplicate it (5.19).
 
@@ -191,7 +191,7 @@ interface RuntimeConfig {
   maxConcurrentCalls: number;   // default 2
   maxQueueLength: number;       // default 8
   stepTimeoutMs: number;        // default 10_000, max 30_000
-  callTimeoutMs: number;        // default 60_000, max 120_000
+  callTimeoutMs: number;        // default 45_000, max 120_000
   maxStringLength: number;      // global input cap, default 1_000
   maxExtractedStringLength: number; // default 2_000
   maxRows: number;              // default 1_000
@@ -205,7 +205,7 @@ type RuntimeErrorCode =
 /** Startup errors print to stderr and exit non-zero. Manifest parse errors keep their own `ManifestError` codes. */
 type StartupErrorCode =
   | 'MANIFEST_UNREADABLE' | 'TARGET_NOT_ALLOWED' | 'USAGE'
-  | 'FIXTURE_UNREADABLE' | 'FIXTURE_INVALID_JSON';
+  | 'FIXTURE_UNREADABLE' | 'FIXTURE_INVALID_JSON' | 'BROWSER_UNAVAILABLE';
 
 /** `FIXTURE_MISSING` appears only in an Exorcism entry, not as a Call error code. */
 interface ExorcismEntry {
@@ -395,7 +395,7 @@ These are checked in the first implementation task and recorded here with the re
 3. **Zod 4 compatibility.** The SDK declares `zod ^3.25 || ^4.0`; confirm with the Zod version pinned by `@seance/core`.
 4. **Runtime JSON Schema validator.** Ajv as a direct dependency (approval needed) versus a validator the SDK already exposes.
 5. **Browser reuse versus one browser per Call.** Reuse with a context per Call is the design; measure on a 2 GB host before the public deploy.
-6. **Chromium sandbox as non-root.** Measured runs used `--no-sandbox` as root; check the sandbox under `pwuser`, and document any flag that stays disabled.
+6. **Chromium sandbox as non-root.** Checked in the hardened container (Playwright 1.58.0-noble image, user `pwuser`, `--cap-drop ALL`, `no-new-privileges`, read-only filesystem): under Docker's default seccomp profile the sandbox cannot create its user namespace, even as a non-root user, so Chromium does not start. Two configurations work: Playwright's seccomp profile (Docker's default plus `clone`, `setns` and `unshare`), which keeps the sandbox on, or `SEANCE_CHROMIUM_SANDBOX=0`. The sandbox is what stops a compromised renderer from opening its own network connections around the origin proxy, so the seccomp profile is preferred; the package README records the trade-off.
 
 ## Dependencies
 
@@ -414,4 +414,7 @@ These are checked in the first implementation task and recorded here with the re
 - **Browser lifecycle in `browser-host.ts`:** context creation, confinement settings and crash recovery are split from `playwright-driver.ts`, which keeps only the step operations. Both import `playwright`; no other module does.
 - **Report top level:** `exorcism-report.json` is `{ "entries": [ ... ] }`, entries sorted by tool name. It carries no target name and no timestamp: the manifest has the target, and a timestamp would break Property 16.
 - **Queue timeout test on real timers:** Property 18 uses budgets of 5 to 30 ms on real timers instead of fake timers, because the gate races several timers and promises and fake timers would test the timer stub more than the gate.
+- **Call budget default 45 s (not 60 s):** the hosted `/mcp` sits behind a CDN whose origin read timeout is 60 s. The budget includes queue time, so at 60 s a slow or queued call reached the client as a CDN 504 instead of the runtime's own `STEP_TIMEOUT` or `BUSY`. At 45 s the runtime always answers first, with 15 s to spare. The maximum stays 120 s for local use.
+- **Unsafe patterns are refused by the manifest contract, not re-checked here:** `parseManifest` rejects patterns with super-linear backtracking (nested quantifiers, backreferences, more than two long-range quantifiers) and requires a `maxLength` of at most 200 next to every pattern. The runtime loads every manifest through `parseManifest`, so such a manifest never starts (1.6); measured with Ajv before the rule, `^(a+)+$` took 803 ms on 26 characters and doubled per character. The runtime keeps its own length check before matching (4.5) as a second bound.
+- **Browser probe at startup:** launching at startup costs about one second and the memory the first call would use anyway, and turns a browser that cannot run (for example, the sandbox under a default seccomp profile) into a startup failure with a cause, instead of every call failing with `NAVIGATION_FAILED`.
 - **HTTP `Origin` check:** `POST /mcp` with a browser `Origin` header not listed in `SEANCE_ALLOWED_ORIGINS` gets 403, which protects a loopback-bound server from DNS rebinding and cross-site requests. Requests without `Origin` (MCP clients) pass.

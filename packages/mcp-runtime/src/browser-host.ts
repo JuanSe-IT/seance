@@ -1,7 +1,8 @@
 /**
- * Browser lifecycle. One Chromium process is launched on the first call and
- * reused; every call gets a new context (no shared cookies or storage) that the
- * caller must close. A crashed or closed browser is replaced on the next call.
+ * Browser lifecycle. One Chromium process is launched by the startup probe (or the
+ * first call) and reused; every call gets a new context (no shared cookies or
+ * storage) that the caller must close. A crashed or closed browser is replaced on
+ * the next call. A failed launch is reported once per attempt as a one-line cause.
  *
  * Every context is confined twice: all traffic goes through the origin proxy, and a
  * route handler aborts any request that is not http(s) on the Target origin.
@@ -19,6 +20,25 @@ export interface BrowserHostOptions {
   sandbox: boolean;
   stepTimeoutMs: number;
   launch?: Launch;
+  /** Receives a one-line cause when Chromium fails to start (no URLs, no inputs). */
+  onLaunchFailure?: (cause: string) => void;
+}
+
+const SANDBOX_HINT = /sandbox|namespace|clone|setns|unshare|EPERM|Operation not permitted/i;
+const MISSING_HINT = /Executable doesn't exist|playwright install/i;
+
+/**
+ * A one-line, data-free cause for a launch failure. Playwright's message carries the
+ * browser's stderr; only a fixed hint or the first line, without URLs, is kept.
+ */
+export function launchFailureCause(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (SANDBOX_HINT.test(text)) {
+    return 'Chromium sandbox unavailable: allow user namespaces with a seccomp profile, or set SEANCE_CHROMIUM_SANDBOX=0';
+  }
+  if (MISSING_HINT.test(text)) return 'Chromium is not installed: run npx playwright install chromium';
+  const first = text.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? 'unknown error';
+  return first.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>').replace(/[^\x20-\x7e]/g, '').slice(0, 200);
 }
 
 export interface Session {
@@ -70,6 +90,12 @@ export class BrowserHost {
     }
   }
 
+  /** Launches the browser and opens and closes one context. Throws when Chromium cannot start. */
+  async probe(): Promise<void> {
+    const { context } = await this.openSession();
+    await context.close();
+  }
+
   async close(): Promise<void> {
     this.closed = true;
     await Promise.all([...this.contexts].map((context) => context.close().catch(() => undefined)));
@@ -93,8 +119,9 @@ export class BrowserHost {
         browser.on('disconnected', () => {
           if (this.browser === launching) this.browser = null;
         }),
-      () => {
+      (error: unknown) => {
         if (this.browser === launching) this.browser = null;
+        this.options.onLaunchFailure?.(launchFailureCause(error));
       }
     );
     return launching;

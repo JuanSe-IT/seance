@@ -4,11 +4,12 @@
  */
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import type { SpiritManifest } from '@seance/core';
-import { BrowserHost, type Launch } from './browser-host.js';
+import { BrowserHost, launchFailureCause, type Launch } from './browser-host.js';
 import { CallGate } from './call-gate.js';
 import { CallHandler } from './call-handler.js';
 import { buildCatalog, type ToolDescriptor } from './catalog.js';
 import type { RuntimeConfig } from './config.js';
+import { StartupError } from './errors.js';
 import { PlaywrightExecutor, type Executor } from './executor.js';
 import { InputValidator } from './input-validator.js';
 import type { Logger } from './logger.js';
@@ -26,6 +27,8 @@ export interface RuntimeOptions {
   logger: Logger;
   resolver?: Resolver;
   launch?: Launch;
+  /** Launch Chromium once at startup and refuse to start if it cannot (default true). */
+  probeBrowser?: boolean;
 }
 
 export interface Runtime {
@@ -54,7 +57,10 @@ export function assembleHandler(
   });
 }
 
-/** Applies the target policy and starts the proxy. Throws `StartupError` when the target is refused. */
+/**
+ * Applies the target policy, starts the proxy and probes the browser. Throws
+ * `StartupError` (TARGET_NOT_ALLOWED, BROWSER_UNAVAILABLE) before any transport opens.
+ */
 export async function startRuntime(manifest: SpiritManifest, options: RuntimeOptions): Promise<Runtime> {
   const { config } = options;
   const target = await checkTarget(manifest.target.baseUrl, options.allowance, options.resolver);
@@ -68,8 +74,17 @@ export async function startRuntime(manifest: SpiritManifest, options: RuntimeOpt
     proxyUrl: proxy.url,
     sandbox: options.sandbox,
     stepTimeoutMs: config.stepTimeoutMs,
-    launch: options.launch
+    launch: options.launch,
+    onLaunchFailure: (cause) => options.logger.failure('browser_launch_failed', cause)
   });
+  if (options.probeBrowser !== false) {
+    try {
+      await host.probe();
+    } catch (error) {
+      await Promise.all([host.close(), proxy.close()]);
+      throw new StartupError('BROWSER_UNAVAILABLE', `The browser could not start. ${launchFailureCause(error)}`);
+    }
+  }
   const executor = new PlaywrightExecutor({
     host,
     baseUrl: manifest.target.baseUrl,

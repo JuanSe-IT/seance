@@ -19,7 +19,9 @@ export const DEFAULT_CONFIG: RuntimeConfig = {
   maxConcurrentCalls: 2,
   maxQueueLength: 8,
   stepTimeoutMs: 10_000,
-  callTimeoutMs: 60_000,
+  // Below the 60 s origin read timeout of the CDN in front of the hosted /mcp, so the
+  // runtime always answers (STEP_TIMEOUT or BUSY) before the CDN gives up with a 504.
+  callTimeoutMs: 45_000,
   maxStringLength: 1_000,
   maxExtractedStringLength: 2_000,
   maxRows: 1_000,

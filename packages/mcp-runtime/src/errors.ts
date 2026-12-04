@@ -26,7 +26,8 @@ export type StartupErrorCode =
   | 'TARGET_NOT_ALLOWED'
   | 'USAGE'
   | 'FIXTURE_UNREADABLE'
-  | 'FIXTURE_INVALID_JSON';
+  | 'FIXTURE_INVALID_JSON'
+  | 'BROWSER_UNAVAILABLE';
 
 export type StepAction = Step['action'];
 

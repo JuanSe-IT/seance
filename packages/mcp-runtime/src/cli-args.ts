@@ -16,7 +16,7 @@ Options:
   --max-concurrent <n>          calls running at once (default 2, max 8)
   --max-queue <n>               calls waiting for a slot (default 8, max 100)
   --step-timeout <ms>           per-step timeout (default 10000, max 30000)
-  --call-timeout <ms>           per-call budget, queue time included (default 60000, max 120000)
+  --call-timeout <ms>           per-call budget, queue time included (default 45000, max 120000)
 
 Environment:
   SEANCE_ALLOWED_TARGETS        comma-separated target origins accepted like --allow-local-target

@@ -38,6 +38,7 @@ The runtime also ships the exorcism command, which proves each tool works by cal
 3. IF the manifest file cannot be read, THEN THE Runtime SHALL print a typed error with the stable code `MANIFEST_UNREADABLE` and exit with a non-zero status.
 4. THE Runtime SHALL load the manifest once at startup and SHALL NOT reload it while it runs.
 5. WHEN the manifest is valid, THE Runtime SHALL apply the target host policy (Requirement 2) before it opens any transport or browser.
+6. IF an input `pattern` of the manifest can take super-linear time to match (as classified by the manifest contract, for example `^(a+)+$`), THEN THE Runtime SHALL refuse to start with `MANIFEST_INVALID` and name the pattern's path on standard error.
 
 ### Requirement 2: Target host policy
 
@@ -122,10 +123,12 @@ The runtime also ships the exorcism command, which proves each tool works by cal
 3. THE Runtime SHALL NOT share cookies, storage or pages between Call contexts.
 4. THE Runtime SHALL abort every request of a Call context whose origin differs from the Target origin, including redirects and sub-resources, and SHALL abort every request whose scheme is not `http:` or `https:`.
 5. THE Runtime SHALL deny downloads, permission prompts and new windows in every Call context.
-6. THE Runtime SHALL apply a per-step timeout (default 10 seconds, maximum 30 seconds) and a per-Call timeout (default 60 seconds, maximum 120 seconds), both configurable, and SHALL reject a configured value above its maximum as a usage error.
+6. THE Runtime SHALL apply a per-step timeout (default 10 seconds, maximum 30 seconds) and a per-Call timeout (default 45 seconds, maximum 120 seconds), both configurable, and SHALL reject a configured value above its maximum as a usage error.
 7. IF the Call budget elapses, THEN THE Runtime SHALL stop the Call, close its Call context and return `STEP_TIMEOUT`.
 8. IF the browser process exits or crashes during a Call, THEN THE Runtime SHALL fail that Call with the code `NAVIGATION_FAILED` and SHALL start a new browser for the next Call.
 9. WHEN the Runtime shuts down, THE Runtime SHALL close the browser and every open Call context.
+10. WHEN the Runtime starts, THE Runtime SHALL launch the browser and open and close one Call context before it opens any transport, and IF that fails, THEN THE Runtime SHALL refuse to start with the stable code `BROWSER_UNAVAILABLE`.
+11. IF the browser fails to launch, THEN THE Runtime SHALL log one line with a cause that contains no URLs, tool arguments or page text, and SHALL name the sandbox as the cause when the browser reports that its sandbox cannot start.
 
 ### Requirement 7: Concurrency and queueing
 

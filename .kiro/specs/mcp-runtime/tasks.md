@@ -191,6 +191,14 @@ A failing property is a finding: fix the code, and never weaken the property. Te
   - [ ] 14.3 Write a test that reads the registration and the agent and checks relative paths, no secrets, `autoApprove` equal to the manifest's read-only tool names, and no shell or write capability
     - _Requirements: 14.1, 14.2, 14.3_
 
+- [x] 16. Hardening before the public `/mcp`
+  - [x] 16.1 Lower the default call budget to 45 seconds, below the CDN origin read timeout, and test the default
+    - _Requirements: 6.6, 7.5_
+  - [x] 16.2 Refuse at startup a manifest whose pattern can backtrack exponentially, with a test that `seance serve` exits with `MANIFEST_INVALID` for `^(a+)+$`
+    - _Requirements: 1.2, 1.6, 4.5_
+  - [x] 16.3 Probe the browser at startup, refuse to start with `BROWSER_UNAVAILABLE`, log a one-line cause without URLs or inputs, and document the sandbox trade-off in the package README
+    - _Requirements: 6.1, 6.10, 6.11_
+
 - [ ] 15. Final checkpoint - Ensure all tests pass
   - Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:pbt` for the package and the root, run `npm audit`, and confirm the Docker image tag equals the pinned `playwright` version
   - Ensure all tests pass, ask the user if questions arise.

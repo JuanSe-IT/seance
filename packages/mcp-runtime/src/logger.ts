@@ -14,6 +14,8 @@ export interface CallLogEntry {
 export interface Logger {
   call(entry: CallLogEntry): void;
   info(event: string): void;
+  /** A failure outside a call, with a fixed one-line cause that carries no inputs or page text. */
+  failure(event: string, cause: string): void;
 }
 
 export function createLogger(write: (line: string) => void = (line) => process.stderr.write(line)): Logger {
@@ -24,8 +26,11 @@ export function createLogger(write: (line: string) => void = (line) => process.s
     },
     info(event) {
       write(`${JSON.stringify({ event })}\n`);
+    },
+    failure(event, cause) {
+      write(`${JSON.stringify({ event, cause })}\n`);
     }
   };
 }
 
-export const silentLogger: Logger = { call() {}, info() {} };
+export const silentLogger: Logger = { call() {}, info() {}, failure() {} };

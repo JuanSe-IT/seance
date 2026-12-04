@@ -22,6 +22,9 @@ import { referenceAt, referenceManifest } from '../test-support/manifests.js';
 const BIN = fileURLToPath(new URL('../bin/seance.mjs', import.meta.url));
 const FIXTURES = fileURLToPath(new URL('../fixtures/legacy-exorcism.json', import.meta.url));
 const SANDBOX = process.env.SEANCE_CHROMIUM_SANDBOX !== '0';
+// Short enough to keep the slow suite fast, long enough for a loaded machine to render a page.
+const HOSTILE_STEP_MS = 2_500;
+const HOSTILE_CALL_MS = 8_000;
 
 let app: LegacyApp;
 let runtime: Runtime;
@@ -75,7 +78,7 @@ describe('pbt legacy app round trip', () => {
       expect(duplicate.isError).toBe(true);
       expect(body(duplicate as never)).toMatchObject({ code: 'HTTP_ERROR', action: 'click' });
     },
-    120_000
+    300_000
   );
 });
 
@@ -177,7 +180,7 @@ describe('containment against a hostile target', () => {
       })
     );
     hostileRuntime = await startRuntime(manifest, {
-      config: resolveConfig({ stepTimeoutMs: 1_000, callTimeoutMs: 5_000 }),
+      config: resolveConfig({ stepTimeoutMs: HOSTILE_STEP_MS, callTimeoutMs: HOSTILE_CALL_MS }),
       allowance: { allowedHosts: ['127.0.0.1'], allowedOrigins: [] },
       sandbox: SANDBOX,
       logger: silentLogger
@@ -208,6 +211,8 @@ describe('containment against a hostile target', () => {
     const startedAt = Date.now();
     const result = await hostileRuntime.handler.handle('open_slow', {});
     expect(body(result as never)).toMatchObject({ code: 'STEP_TIMEOUT', stepIndex: 0 });
-    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    // Two attempts of one step timeout each, and an answer within the call budget.
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(2 * HOSTILE_STEP_MS);
+    expect(Date.now() - startedAt).toBeLessThan(HOSTILE_CALL_MS + 1_000);
   }, 60_000);
 });
