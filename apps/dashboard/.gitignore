@@ -1,0 +1,2 @@
+# Build-time Vite plugins and checks are source code, not build output.
+!build/
