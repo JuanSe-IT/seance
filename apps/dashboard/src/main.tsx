@@ -4,6 +4,7 @@ import { App } from './app.js';
 import { loadDataTexts } from './data-source.js';
 import { parseManifestText } from './model/parse-manifest.js';
 import { parseReportText } from './model/parse-report.js';
+import './styles/fonts.js';
 import './styles/theme.css';
 
 const rootElement = document.getElementById('root');

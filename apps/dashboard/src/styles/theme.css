@@ -1,24 +1,37 @@
 /*
- * Dashboard theme: dark background, neutral greys, one violet accent.
- * System fonts only; no imports, no font files, no external URLs.
+ * Dashboard theme: a dark room lit by one candle.
+ * Plum-black background, warm bone text, one gold accent; green and rust are
+ * status colors used only next to the PASS and FAIL words.
+ * Fonts are bundled (see fonts.ts); no external URL is referenced here.
  *
- * Text/background pairs (WCAG contrast, all >= 4.5:1):
- *   --text       on --bg, --surface, --surface-2
- *   --text-muted on --bg, --surface, --surface-2
- *   --accent     on --bg, --surface, --surface-2
- *   --bg         on --accent (filled button and filled badge)
+ * WCAG contrast of each text token on --bg-mid (#120d18):
+ *   --text 15.1, --text-2 11.3, --text-dim 7.3, --text-muted 5.4 (14 px or larger),
+ *   --gold 8.5, --ok 9.9, --bad 5.6. All are at least 4.5:1.
  */
 :root {
-  --bg: #0d0b14;
-  --surface: #161320;
-  --surface-2: #1f1b2e;
-  --border: #4a4463;
-  --text: #ebe9f2;
-  --text-muted: #aaa6bd;
-  --accent: #a78bfa;
+  --bg: #09080c;
+  --bg-glow: #261a30;
+  --bg-mid: #120d18;
+  --bg-edge: #060508;
+  --surface: rgba(18, 13, 24, 0.82);
+  --surface-raised: #1b1422;
+  --text: #ece4d1;
+  --text-2: #cfc6b3;
+  --text-dim: #a79f8d;
+  --text-muted: #8f8775;
+  --gold: #d9a441;
+  --ember: #a05a28;
+  --ok: #8fc7a8;
+  --bad: #d0705a;
+  --line-gold: rgba(217, 164, 65, 0.45);
+  --line: rgba(236, 228, 209, 0.22);
+  --line-strong: rgba(236, 228, 209, 0.35);
+  --line-ok: rgba(143, 199, 168, 0.35);
+  --line-bad: rgba(208, 112, 90, 0.55);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-serif: "Cardo", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
 
   color-scheme: dark;
 }
@@ -32,16 +45,36 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  background: var(--bg);
 }
 
+/* Base gradient with the candle glow rising from the bottom edge. */
 body {
+  position: relative;
+  min-height: 100vh;
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(ellipse at 50% 105%, rgba(217, 164, 65, 0.26) 0%, rgba(160, 90, 40, 0.09) 45%, transparent 75%),
+    radial-gradient(circle at 50% 55%, var(--bg-glow) 0%, var(--bg-mid) 55%, var(--bg-edge) 100%);
+  background-color: var(--bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 1rem;
-  line-height: 1.6;
+  font-weight: 300;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+  isolation: isolate;
+}
+
+/* Vignette: fixed, behind all content, so it never lowers text contrast. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 35%, rgba(0, 0, 0, 0.7) 100%);
 }
 
 header,
@@ -49,44 +82,47 @@ main,
 footer {
   display: block;
   width: 100%;
-  max-width: 64rem;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 1.5rem 1rem;
+  padding: 24px 24px;
 }
 
 footer {
-  border-top: 1px solid var(--border);
-  color: var(--text-muted);
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
   font-size: 0.875rem;
 }
 
 h1,
 h2,
 h3 {
-  margin: 0 0 0.5rem;
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-h1 {
-  font-size: 2.5rem;
-  letter-spacing: 0.04em;
+  margin: 0 0 12px;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
 }
 
 h2 {
-  font-size: 1.5rem;
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
 }
 
 h3 {
-  font-size: 1.125rem;
+  font-size: clamp(1.375rem, 3vw, 1.9375rem);
 }
 
 p {
-  margin: 0 0 1rem;
+  margin: 0 0 16px;
+}
+
+strong,
+b {
+  font-weight: 500;
 }
 
 a {
-  color: var(--accent);
+  color: var(--gold);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -104,6 +140,7 @@ pre,
 .card__name,
 .error-panel code {
   font-family: var(--font-mono);
+  font-weight: 400;
 }
 
 code {
@@ -111,118 +148,174 @@ code {
 }
 
 pre {
-  margin: 0.75rem 0;
-  padding: 0.75rem 1rem;
+  margin: 12px 0;
+  padding: 12px 16px;
   max-width: 100%;
   overflow-x: auto;
-  background: var(--bg);
+  background: var(--bg-mid);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 1rem;
+  line-height: 1.42;
   white-space: pre;
   user-select: text;
   -webkit-user-select: text;
 }
 
-/* Keyboard focus */
+/* Keyboard focus: gold ring. */
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 pre[tabindex]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
-/* Hero */
+/* Hero and wordmark */
 .hero {
-  padding: 2rem 0 1rem;
-  border-bottom: 1px solid var(--border);
+  padding-top: 64px;
+  padding-bottom: 32px;
+  text-align: center;
 }
 
-.hero h1 {
-  color: var(--accent);
+.wordmark {
+  margin: 0;
+  padding-left: 0.2em;
+  font-family: var(--font-serif);
+  font-size: clamp(2.5rem, 12vw, 4rem);
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-shadow: 0 0 48px rgba(217, 164, 65, 0.3), 0 0 10px rgba(236, 228, 209, 0.45);
 }
 
-.hero p {
+.wordmark-rule {
+  width: 100%;
+  max-width: 720px;
+  height: 1px;
+  margin: 18px auto 24px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+.tagline {
   max-width: 40rem;
-  color: var(--text);
-  font-size: 1.125rem;
-}
-
-.hero a {
-  margin-right: 1rem;
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--text-dim);
+  font-size: clamp(1.125rem, 3vw, 1.3125rem);
+  letter-spacing: 0.05em;
 }
 
 /* Sections */
 .section {
-  margin: 2rem 0;
+  margin: 48px 0;
 }
 
 .section__title {
-  margin: 0 0 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 1.5rem;
+  margin: 0 0 24px;
 }
 
 /* Cards and grid */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 1rem;
+  gap: 24px;
 }
 
-.card {
+.card,
+.snippet,
+.error-panel {
   min-width: 0;
-  padding: 1rem;
+  padding: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--line-gold);
+  border-radius: 14px;
+  box-shadow: 0 0 40px rgba(217, 164, 65, 0.08);
+  color: var(--text-2);
+  font-size: 1.0625rem;
+  line-height: 1.32;
+  transition: box-shadow 200ms ease-in-out, border-color 200ms ease-in-out;
+}
+
+.card:hover,
+.card:focus-within,
+.snippet:hover,
+.snippet:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 40px rgba(217, 164, 65, 0.16);
 }
 
 .card__name {
-  margin: 0 0 0.25rem;
+  margin: 0 0 8px;
   color: var(--text);
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1.1875rem;
+  letter-spacing: 0;
+  line-height: 1.3;
 }
 
-/* Badges: status is carried by the word and by the border style. */
+/* Kicker labels: small gold upper case. */
+.label,
+caption,
+summary {
+  color: var(--gold);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.label {
+  display: inline-block;
+  margin: 0 0 12px;
+}
+
+caption {
+  padding: 12px 0 8px;
+  text-align: left;
+}
+
+/* Badges and chips: status is carried by the word and the border style. */
 .badge {
   display: inline-block;
-  padding: 0.05rem 0.5rem;
-  border: 2px solid var(--accent);
-  border-radius: 999px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   background: transparent;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  text-transform: uppercase;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.35;
   vertical-align: middle;
 }
 
-.badge--filled {
-  background: var(--accent);
-  border-style: solid;
-  color: var(--bg);
-}
-
-.badge--outlined {
-  background: transparent;
-  border-style: solid;
-  color: var(--accent);
-}
-
 .badge--dashed {
-  background: transparent;
   border-style: dashed;
-  color: var(--text-muted);
-  border-color: var(--text-muted);
+}
+
+.badge--accent {
+  padding: 7px 12px;
+  margin: 0 0 12px;
+  border-color: var(--line-gold);
+  background: rgba(217, 164, 65, 0.06);
+  color: var(--gold);
+  font-weight: 300;
+}
+
+.badge--ok {
+  border-color: var(--line-ok);
+  color: var(--ok);
+}
+
+.badge--ok.badge--filled {
+  background: rgba(143, 199, 168, 0.12);
+}
+
+.badge--bad {
+  border-color: var(--line-bad);
+  color: var(--bad);
 }
 
 /* Tables */
@@ -233,121 +326,112 @@ pre[tabindex]:focus-visible {
 
 .table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 1rem;
 }
 
 .table th,
 .table td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
 
 .table th {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* Exorcism rows: verified rows get a green line, failed rows a rust line. */
+tr[data-status="pass"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--line-ok);
+}
+
+tr[data-status="fail"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--line-bad);
 }
 
 /* Misc text blocks */
 .muted {
-  color: var(--text-muted);
-}
-
-.label {
-  display: inline-block;
-  margin: 0 0 0.5rem;
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  color: var(--text-dim);
 }
 
 .warnings {
-  margin: 1rem 0;
-  padding: 0.75rem 1rem 0.75rem 2rem;
-  background: var(--surface-2);
-  border-left: 4px solid var(--accent);
-  border-radius: 4px;
+  margin: 16px 0;
+  padding: 12px 16px 12px 32px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-gold);
+  border-radius: 10px;
   color: var(--text);
 }
 
 .error-panel {
-  margin: 1rem 0;
-  padding: 1rem;
-  background: var(--surface-2);
-  border: 2px solid var(--accent);
-  border-radius: 8px;
+  margin: 16px 0;
+  border-color: var(--line-bad);
   color: var(--text);
 }
 
 .error-panel h2,
 .error-panel h3 {
-  color: var(--accent);
+  color: var(--bad);
 }
 
 .snippet {
-  margin: 1rem 0;
-  padding: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin: 0 0 24px;
 }
 
 .status {
   min-height: 1.5rem;
-  color: var(--text-muted);
+  color: var(--text-dim);
   font-size: 0.875rem;
 }
 
 /* Buttons */
 .button {
   display: inline-block;
-  padding: 0.4rem 1rem;
-  background: var(--accent);
-  border: 2px solid var(--accent);
-  border-radius: 6px;
-  color: var(--bg);
-  font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  line-height: 1.4;
+  padding: 7px 16px;
+  background: rgba(217, 164, 65, 0.06);
+  border: 1px solid var(--line-gold);
+  border-radius: 8px;
+  color: var(--gold);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: border-color 200ms ease-in-out, background-color 200ms ease-in-out;
 }
 
 .button:hover {
-  background: var(--bg);
-  color: var(--accent);
+  border-color: var(--gold);
+  background: rgba(217, 164, 65, 0.14);
 }
 
 /* details / summary */
 details {
-  margin: 0.75rem 0;
+  margin: 12px 0;
 }
 
 summary {
-  color: var(--accent);
   cursor: pointer;
-  font-weight: 600;
 }
 
-/* Narrow screens: single column, stacked tables. */
+/* Narrow screens: single column, stacked tables, smaller panel padding. */
 @media (max-width: 639px) {
   header,
   main,
   footer {
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
-  h1 {
-    font-size: 2rem;
+  .hero {
+    padding-top: 48px;
   }
 
   .grid {
@@ -371,22 +455,36 @@ summary {
   }
 
   .table tr {
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--border);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .table td {
-    padding: 0.25rem 0;
+    padding: 4px 0;
     border-bottom: 0;
+  }
+
+  tr[data-status] td:first-child {
+    box-shadow: none;
+  }
+
+  tr[data-status="pass"] {
+    box-shadow: inset 3px 0 0 var(--line-ok);
+    padding-left: 12px;
+  }
+
+  tr[data-status="fail"] {
+    box-shadow: inset 3px 0 0 var(--line-bad);
+    padding-left: 12px;
   }
 
   .table td::before {
     content: attr(data-label);
     display: block;
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    color: var(--text-dim);
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 }

@@ -38,7 +38,7 @@ function ToolCardView({ card, index }: { card: ToolCard; index: number }) {
       <h3 id={headingId} className="card__name mono">
         {card.name}
       </h3>
-      {card.mutating ? <Badge label="mutating" style="outlined" /> : null}
+      {card.mutating ? <Badge label="mutating" style="outlined" tone="accent" /> : null}
       <p>{card.description}</p>
       <FieldTable caption="Inputs" rows={card.inputs} />
       {card.inputNote === undefined ? null : <p className="muted">{card.inputNote}</p>}

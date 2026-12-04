@@ -18,6 +18,8 @@
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.1.0",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/cardo": "5.3.0",
     "@seance/core": "*",
     "@types/node": "^24.19.4",
     "@types/react": "^18.3.12",

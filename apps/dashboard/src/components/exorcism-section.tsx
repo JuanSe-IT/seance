@@ -1,7 +1,7 @@
 import type { DataError } from '../model/load-result.js';
 import type { OverallStatus, ReportSummary, RowStatus } from '../model/report-summary.js';
 import { formatDuration } from '../model/text.js';
-import { Badge, type BadgeStyle } from './badge.js';
+import { Badge, type BadgeStyle, type BadgeTone } from './badge.js';
 import { ErrorPanel } from './error-panel.js';
 
 const ROW_LABEL: Record<RowStatus, string> = {
@@ -16,6 +16,8 @@ const ROW_STYLE: Record<RowStatus, BadgeStyle> = {
   skipped: 'dashed',
   'not-run': 'dashed',
 };
+const ROW_TONE: Record<RowStatus, BadgeTone> = { pass: 'ok', fail: 'bad', skipped: 'neutral', 'not-run': 'neutral' };
+const OVERALL_TONE: Record<OverallStatus, BadgeTone> = { pass: 'ok', fail: 'bad', partial: 'neutral' };
 const OVERALL_LABEL: Record<OverallStatus, string> = { pass: 'PASS', fail: 'FAIL', partial: 'PARTIAL' };
 const OVERALL_STYLE: Record<OverallStatus, BadgeStyle> = { pass: 'filled', fail: 'outlined', partial: 'dashed' };
 const COUNT_ORDER: RowStatus[] = ['pass', 'fail', 'skipped', 'not-run'];
@@ -44,7 +46,7 @@ function Results({ summary }: { summary: ReportSummary }) {
     <>
       {summary.sample ? <p className="label">Sample report</p> : null}
       <p>
-        Overall: <Badge label={OVERALL_LABEL[summary.overall]} style={OVERALL_STYLE[summary.overall]} />
+        Overall: <Badge label={OVERALL_LABEL[summary.overall]} style={OVERALL_STYLE[summary.overall]} tone={OVERALL_TONE[summary.overall]} />
       </p>
       <ul className="muted">
         {COUNT_ORDER.map((status) => (
@@ -66,12 +68,12 @@ function Results({ summary }: { summary: ReportSummary }) {
           </thead>
           <tbody>
             {summary.rows.map((row, index) => (
-              <tr key={index}>
+              <tr key={index} data-status={row.status}>
                 <td data-label="Tool" className="mono">
                   {row.tool}
                 </td>
                 <td data-label="Result">
-                  <Badge label={ROW_LABEL[row.status]} style={ROW_STYLE[row.status]} />
+                  <Badge label={ROW_LABEL[row.status]} style={ROW_STYLE[row.status]} tone={ROW_TONE[row.status]} />
                 </td>
                 <td data-label="Duration">{row.durationMs === undefined ? '' : formatDuration(row.durationMs)}</td>
                 <td data-label="Error code" className="mono">
