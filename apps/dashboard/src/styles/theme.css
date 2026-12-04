@@ -446,6 +446,11 @@ summary {
     width: 100%;
   }
 
+  .table caption {
+    display: block;
+    width: 100%;
+  }
+
   .table thead {
     position: absolute;
     width: 1px;
