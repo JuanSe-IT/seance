@@ -19,7 +19,8 @@ const IPV4: readonly [string, number, AddressClass][] = [
 
 const IPV6: readonly [string, number, AddressClass][] = [
   ['fc00::', 7, 'private'], ['fe80::', 10, 'link-local'], ['ff00::', 8, 'reserved'],
-  ['2001:db8::', 32, 'reserved'], ['100::', 64, 'reserved']
+  ['2001:db8::', 32, 'reserved'], ['100::', 64, 'reserved'],
+  ['2002::', 16, 'reserved'], ['2001::', 32, 'reserved']
 ];
 
 function oracle4(address: string): AddressClass {
@@ -112,6 +113,11 @@ describe('address examples', () => {
     ['fd00::1', 'private'],
     ['fe80::1', 'link-local'],
     ['2606:4700:4700::1111', 'public'],
+    // 6to4 wrapping 169.254.169.254, and a Teredo address: tunnels, never public.
+    ['2002:a9fe:a9fe::1', 'reserved'],
+    ['2001:0:4136:e378:8000:63bf:3fff:fdd2', 'reserved'],
+    // Outside the Teredo /32, 2001::/16 stays public.
+    ['2001:4860:4860::8888', 'public'],
     ['[::1]', 'loopback']
   ])('%s is %s', (address, kind) => {
     expect(classifyAddress(address)).toBe(kind);

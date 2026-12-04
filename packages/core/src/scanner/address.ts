@@ -115,6 +115,10 @@ export function classifyIPv6(groups: readonly number[]): AddressClass {
   if ((first & 0xffc0) === 0xfe80) return 'link-local';
   if ((first & 0xff00) === 0xff00) return 'reserved';
   if (first === 0x2001 && groups[1] === 0x0db8) return 'reserved';
+  // Tunnels that carry an IPv4 address inside: 6to4 (2002::/16) and Teredo (2001:0::/32). Their
+  // endpoint depends on a relay, so the scanner cannot tell where a connection ends; never public.
+  if (first === 0x2002) return 'reserved';
+  if (first === 0x2001 && groups[1] === 0x0000) return 'reserved';
   if (first === 0x0100 && groups.slice(1, 4).every((group) => group === 0)) return 'reserved';
   return 'public';
 }

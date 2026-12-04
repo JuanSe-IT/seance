@@ -133,7 +133,7 @@ Options outside their bounds fail with `OPTIONS_INVALID` before anything starts.
 | loopback | `127.0.0.0/8` | `::1` |
 | private | `10/8`, `172.16/12`, `192.168/16`, `100.64/10` | `fc00::/7` |
 | link-local | `169.254/16` | `fe80::/10` |
-| reserved | `192.0.0/24`, `192.0.2/24`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4` | `ff00::/8`, `2001:db8::/32`, `100::/64`, `::/96` (IPv4-compatible) |
+| reserved | `192.0.0/24`, `192.0.2/24`, `198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4` | `ff00::/8`, `2001:db8::/32`, `100::/64`, `::/96` (IPv4-compatible), `2002::/16` (6to4), `2001::/32` (Teredo) |
 | public | everything else | everything else |
 
    `::ffff:a.b.c.d` (IPv4-mapped) and `64:ff9b::a.b.c.d` (NAT64) are classified as their embedded IPv4 address.
