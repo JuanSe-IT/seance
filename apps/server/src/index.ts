@@ -2,7 +2,7 @@
  * Single-container entry: the legacy target, the MCP runtime and the public gateway
  * in one Node process.
  *
- *   127.0.0.1:3000  legacy app without hardening (the runtime's browser target, as in
+ *   127.0.0.1:3000  legacy app without hardening, also on [::1]:3000 (the runtime's browser target, as in
  *                   local development; the manifest's baseUrl is http://localhost:3000)
  *   127.0.0.1:3100  MCP runtime, Streamable HTTP (stateless, JSON responses)
  *   0.0.0.0:8080    public gateway (see gateway.ts); PUBLIC_PORT overrides the port
@@ -16,6 +16,7 @@ import { createLegacyApp } from '@seance/legacy';
 import { createLogger, resolveConfig, serveHttp, startRuntime } from '@seance/mcp-runtime';
 import { readFile } from 'node:fs/promises';
 import { createGateway } from './gateway.js';
+import { listenLoopback } from './loopback.js';
 
 const LEGACY_PORT = 3000;
 const MCP_PORT = 3100;
@@ -27,9 +28,8 @@ const DASHBOARD_DIR = fromRepo('apps/dashboard/dist');
 async function main(): Promise<void> {
   const logger = createLogger();
 
-  const legacy = createLegacyApp({ security: false });
-  const internal = legacy.listen(LEGACY_PORT, '127.0.0.1');
-  await new Promise<void>((resolve, reject) => internal.once('listening', resolve).once('error', reject));
+  // `localhost` may resolve to 127.0.0.1 or ::1 inside the container: listen on both.
+  const internal = await listenLoopback(createLegacyApp({ security: false }), LEGACY_PORT);
 
   const manifest = parseManifest(await readFile(MANIFEST, 'utf8'));
   const runtime = await startRuntime(manifest, {
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     stopping = true;
     publicServer.close();
     mcp.close();
-    internal.close();
+    for (const server of internal) server.close();
     void runtime.close().finally(() => process.exit(0));
   };
   process.once('SIGTERM', stop);
