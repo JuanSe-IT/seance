@@ -41,11 +41,32 @@ function expect(condition: boolean, message: string): void {
 }
 
 async function httpChecks(baseUrl: string): Promise<void> {
-  await check('home page over HTTPS', async () => {
+  await check('dashboard at / over HTTPS', async () => {
     const res = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(20_000) });
     const body = await res.text();
     expect(res.status === 200, `status ${res.status}`);
+    expect(body.includes('<title>Séance</title>'), 'dashboard title not found');
+  });
+
+  await check('legacy app at /records/search over HTTPS', async () => {
+    const res = await fetch(`${baseUrl}/records/search`, { signal: AbortSignal.timeout(20_000) });
+    const body = await res.text();
+    expect(res.status === 200, `status ${res.status}`);
     expect(body.includes('Registro Civil 1999'), 'app title not found');
+  });
+
+  await check('MCP tools/list over HTTPS', async () => {
+    const res = await fetch(`${baseUrl}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    expect(res.status === 200, `status ${res.status}`);
+    const answer = (await res.json()) as { result?: { tools?: Array<{ name: string }> } };
+    const names = (answer.result?.tools ?? []).map((t) => t.name);
+    expect(names.includes('search_records'), `tools: ${names.join(', ') || 'none'}`);
+    return `${names.length} tools`;
   });
 
   await check('HTTP redirects to HTTPS', async () => {

@@ -4,7 +4,10 @@
 
 Many business systems still run as server-rendered web apps from another era: forms, tables, no API. AI agents can only reach them by guessing at screenshots. Séance takes a different path: it scans the app once in a real browser, compiles what it finds into a typed contract (the **Spirit Manifest**), verifies every tool against the live app, and serves the tools to any MCP client. Deterministic, auditable, no language model in the loop at run time.
 
-- Live demo (the resurrected app, Registro Civil 1999): https://d2f9ohnw7q35gn.cloudfront.net
+- Live demo: https://d2f9ohnw7q35gn.cloudfront.net
+  - `/` is the dashboard: the resurrected app, its tools, the exorcism results and client configuration.
+  - `/records/search` is the resurrected legacy app, Registro Civil 1999.
+  - `/mcp` is the MCP endpoint (Streamable HTTP, `POST` only). MCP clients connect through this public URL: `https://d2f9ohnw7q35gn.cloudfront.net/mcp`. The origin behind CloudFront is not reachable directly.
 - Video: (link added at submission)
 - License: MIT
 
@@ -76,7 +79,7 @@ The fast suites hold more than 500 tests, including property-based tests with fa
 - The public deployment runs in a read-only container with all capabilities dropped, behind CloudFront with a secret origin header. Per-client rate limits and a record cap protect the demo.
 
 ## Deploy
-`deploy/aws` holds the CloudFormation template (one EC2 instance behind CloudFront), the host scripts with automatic rollback, and the deploy, smoke test and teardown scripts. `deploy/cloudrun` is the backup option. The root `Dockerfile` builds the single-container image that runs `apps/server`.
+`deploy/aws` holds the CloudFormation template (one EC2 instance behind CloudFront), the host scripts with automatic rollback, and the deploy, smoke test and teardown scripts. `deploy/cloudrun` is the backup option. The root `Dockerfile` builds the single-container image that runs `apps/server`; the live demo runs that image.
 
 ## License
 MIT. See `LICENSE`.
