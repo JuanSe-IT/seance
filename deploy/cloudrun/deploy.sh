@@ -16,7 +16,7 @@ APIS="run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.c
 
 # Build the deploy command once so plan and deploy always agree.
 DEPLOY_ARGS=(run deploy "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --image "$IMAGE"
-  --port 3000 --memory 2Gi --cpu 1 --max-instances 1 --min-instances 1 --concurrency 80
+  --port 8080 --memory 2Gi --cpu 1 --max-instances 1 --min-instances 1 --concurrency 80
   --timeout 60s --no-cpu-throttling --execution-environment gen2)
 if [ "${ALLOW_PUBLIC:-no}" = yes ]; then
   DEPLOY_ARGS+=(--allow-unauthenticated)

@@ -2,8 +2,10 @@
 *
 !package.json
 !package-lock.json
-!apps/legacy
+!apps
+!packages
 **/node_modules
 **/dist
 **/.env*
 **/*.log
+**/*.local.*

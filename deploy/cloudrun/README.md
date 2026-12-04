@@ -34,7 +34,7 @@ Optional variables: `SERVICE` and `REPO` (both default `registro-civil`), `TAG` 
 | `--concurrency` | 80 | One Node process handles many light requests |
 | `--timeout` | 60s | Demo requests are short |
 | `--execution-environment` | gen2 | Needed for the in-memory volume used by Chromium in phase 2 |
-| `--port` | 3000 | The port the image listens on |
+| `--port` | 8080 | The port the image listens on |
 | public access | `--allow-unauthenticated` | Only with the operator's explicit approval; set `ALLOW_PUBLIC=yes` |
 | secrets / env | none | `SEANCE_ENABLE_RESET` must never be set |
 
