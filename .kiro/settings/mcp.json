@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "seance": {
+      "command": "node",
+      "args": ["packages/mcp-runtime/bin/seance.mjs", "serve", "--manifest", "packages/core/examples/legacy-manifest.json", "--allow-local-target", "localhost"],
+      "env": {},
+      "disabled": false,
+      "autoApprove": ["search_records"],
+      "disabledTools": []
+    }
+  }
+}
