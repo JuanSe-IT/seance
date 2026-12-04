@@ -34,6 +34,25 @@ const fieldArb: fc.Arbitrary<ObservedField> = fc.record({
   target: fc.constant(null)
 });
 
+describe('input schema regressions', () => {
+  it('normalizes its own input: a label made only of a control character still yields a valid property', () => {
+    // Found by Property 7 (seed -1724476184): the description was "\u0000." and failed validation.
+    const field: ObservedField = { name: '', kind: 'input', inputType: 'text', label: '\u0000', required: false, options: [], target: null };
+    const { property } = inferProperty(field);
+    expect(ScalarPropertySchema.safeParse(property).success).toBe(true);
+    expect(property.description).toBe('Unlabeled field.');
+  });
+
+  it('removes control characters from option texts in the description', () => {
+    const field: ObservedField = {
+      name: 's', kind: 'select', inputType: 'select', label: 'Pick', required: true, target: null,
+      options: [{ value: 'A\u0007', text: 'Alpha\u0000', selected: false }]
+    };
+    const { property } = inferProperty(field);
+    expect(ScalarPropertySchema.safeParse(property).success).toBe(true);
+  });
+});
+
 describe('pbt input schema inference', () => {
   test.prop([fieldArb], { numRuns: 1000 })('pbt 7: every inferred property is a valid manifest property; selects become enums of their options', (field) => {
     const { property } = inferProperty(field);

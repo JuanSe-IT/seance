@@ -9,7 +9,7 @@ export { LIMITS } from './limits.js';
 export { parseManifest, validateManifest } from './parse.js';
 export type { ValidationResult } from './parse.js';
 export { serializeManifest, canonicalJson } from './serialize.js';
-export { extractPlaceholders, substitutePath } from './paths.js';
+export { checkPathTemplate, extractPlaceholders, substitutePath } from './paths.js';
 export { toMcpInputSchema } from './mcp.js';
 export { spiritManifestJsonSchema } from './json-schema.js';
 export { SpiritManifestSchema, ToolSchema } from './schema.js';

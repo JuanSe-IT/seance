@@ -165,7 +165,7 @@ export function withTexts(observation: Observation, texts: readonly string[]): O
   let next = 0;
   const pick = () => {
     const n = next++;
-    return normalizeText(` 3`);
+    return normalizeText(`${texts[n % texts.length]} ${n}`);
   };
   const copy: Observation = structuredClone(observation);
   copy.startTitle = pick();

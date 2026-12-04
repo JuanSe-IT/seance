@@ -8,6 +8,7 @@ import type { ScalarProperty } from '../../manifest/json-schema-subset.js';
 import { LIMITS } from '../../manifest/limits.js';
 import type { ObservedField } from '../observation.js';
 import { anchoredPattern, dateMaskOf } from '../probe-values.js';
+import { normalizeText } from '../text.js';
 
 const MAX_QUOTED = 120;
 
@@ -17,7 +18,9 @@ export interface InferredProperty {
   patternDropped: boolean;
 }
 
-function quote(text: string): string {
+/** Page text for a description: normalized (no control characters) and capped. */
+function quote(raw: string): string {
+  const text = normalizeText(raw, 2000);
   const chars = Array.from(text);
   return chars.length <= MAX_QUOTED ? text : `${chars.slice(0, MAX_QUOTED).join('')}...`;
 }
@@ -39,15 +42,18 @@ function safeIntegerAttr(text: string | undefined): number | undefined {
 
 /** The field's label, or a neutral fallback built from its name. */
 export function fieldTitle(field: ObservedField): string {
-  if (field.label !== '') return field.label;
-  if (field.name !== '') return `Field "${quote(field.name)}"`;
+  const label = normalizeText(field.label);
+  if (label !== '') return label;
+  const name = normalizeText(field.name);
+  if (name !== '') return `Field "${quote(name)}"`;
   return 'Unlabeled field';
 }
 
 /** Infers the JSON Schema of one field. `extra` is appended to the description. */
 export function inferProperty(field: ObservedField, extra = ''): InferredProperty {
   const title = quote(fieldTitle(field));
-  const suffix = extra === '' ? '' : ` ${extra}`;
+  const cleanExtra = normalizeText(extra);
+  const suffix = cleanExtra === '' ? '' : ` ${cleanExtra}`;
 
   if (field.kind === 'select') {
     const seen = new Set<string>();
@@ -60,7 +66,11 @@ export function inferProperty(field: ObservedField, extra = ''): InferredPropert
       options.every((option) => Array.from(option.value).length <= LIMITS.maxTextLength);
     const listed = options
       .slice(0, 20)
-      .map((option) => (option.text !== '' && option.text !== option.value ? `${option.value} (${quote(option.text)})` : option.value))
+      .map((option) => {
+        const value = quote(option.value);
+        const text = quote(option.text);
+        return text !== '' && text !== value ? `${value} (${text})` : value;
+      })
       .join(', ');
     const description = capDescription(
       `${title}.${options.length > 0 ? ` One of: ${listed}${options.length > 20 ? ', ...' : ''}.` : ''}${suffix}`
@@ -111,6 +121,13 @@ export function inferProperty(field: ObservedField, extra = ''): InferredPropert
 
   const mask = dateMaskOf(field);
   if (pattern === undefined && mask !== null && field.inputType !== 'date') pattern = mask.pattern;
+
+  // A pattern must come with a bounded maxLength (manifest rule), so matching stays cheap.
+  if (pattern !== undefined) {
+    const cap = mask !== null && field.pattern === undefined ? mask.mask.length : LIMITS.maxPatternInputLength;
+    maxLength = Math.min(maxLength ?? cap, cap, LIMITS.maxPatternInputLength);
+    if (minLength !== undefined && minLength > maxLength) minLength = undefined;
+  }
 
   const format =
     field.inputType === 'email' ? 'email' : field.inputType === 'url' ? 'uri' : field.inputType === 'date' ? 'date' : undefined;

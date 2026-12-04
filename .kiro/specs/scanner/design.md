@@ -67,7 +67,7 @@ packages/core/src/scanner/
 ├── scan.ts                # scan(): policy -> proxy -> browser -> crawl -> compile
 └── cli.ts                 # summon command
 ```
-Only `browser.ts`, `locators.ts`, `snapshot.ts`, `submit.ts`, `crawler.ts` and `scan.ts` import Playwright. Tests sit next to the code; tests that start Chromium are named `*.integration.test.ts`.
+Only `browser.ts`, `locators.ts`, `snapshot.ts`, `observe.ts`, `submit.ts`, `crawler.ts` and `scan.ts` import Playwright. `cli-args.ts` (argument parsing) is pure and tested without a browser. Tests sit next to the code; tests that start Chromium are named `*.integration.test.ts`.
 
 ### Public API
 
@@ -221,7 +221,7 @@ The crawler alternates two queues, always emptying the visit queue before the ne
 - **Visits** (FIFO): the Start URL at depth 0; same-origin links of each page at depth + 1 (Requirement 3); the GET-loaded landing page of each Submission.
 - **Submissions:** discovered forms not yet submitted, forms that change data first (judged by the pure naming rule), each group in discovery order.
 
-Forms with the same signature are deduplicated (Requirement 6.4). The crawler checks the abort signal and the time limit between operations; every operation has its own timeout.
+Forms with the same signature (method, field names, submit text) are deduplicated: the first one found is kept, because breadth-first order makes it the one closest to the Start URL and its address the most stable (Requirement 6.4). The crawler checks the abort signal and the time limit between operations; every operation has its own timeout.
 
 ## Compile Phase
 
@@ -318,7 +318,7 @@ For any texts, tool names match `snake_case`, start with a verb, fit 64 characte
 For any generated Observation, `compile` either yields a manifest that passes `parseManifest` (so tool names are unique and every reference resolves) or fails with `NO_TOOLS_FOUND`. **Validates: Requirements 6, 13.3, 13.5**
 
 ### Property 11: Page text cannot change the structure
-For any Observation, replacing every page text (labels, headings, button and table texts, title) with arbitrary strings, including markup and instruction-like text, leaves the number of tools, their step actions, params, paths and extract kinds unchanged, and the manifest stays valid. **Validates: Requirements 4.6, 7.3, 11.5**
+For any Observation, replacing every page text (labels, headings, button and table texts, title) with arbitrary strings, including markup and instruction-like text, leaves the number of tools, their step actions, their paths with placeholder names masked, and their extract kinds unchanged, and the manifest stays valid. Placeholder and property names may change: a field without a `name` attribute is named after its label (Requirement 8.1). **Validates: Requirements 4.6, 7.3, 11.5**
 
 ### Property 12: Compilation is deterministic and independent of the Probe ID
 For any Observation, compiling twice gives identical bytes, and compiling the same Observation with every Probe value rewritten for another Probe ID gives identical bytes. **Validates: Requirement 13.4**
@@ -359,3 +359,9 @@ For a Target that redirects to another local origin, that origin receives no req
 - `playwright` (pinned to the version the runtime and the container image use), a dependency of `@seance/core`, imported only by the scanner's browser modules.
 - `@seance/core` manifest module (same package): `parseManifest`, `serializeManifest`, `checkPathTemplate`, `substitutePath`, schemas for Property 7.
 - Node built-ins: `node:http`, `node:net`, `node:dns`, `node:crypto`.
+
+## Findings During Implementation
+
+- **Content tables in layout tables.** On the demo application the role `table` matches both the layout table and the content table on every page, so a role locator is never unique there. The table candidates therefore include nesting and class selectors (`table table`, `table.results-table`), and the reference manifest uses them.
+- **Page patterns are untrusted.** A `pattern` attribute copied from a page is a regular expression written by someone else. It passes the same static safety check as manifest patterns (no repeated risky groups, no backreferences, at most two long-range quantifiers) and always comes with a `maxLength`; otherwise it is dropped with `PATTERN_DROPPED`.
+- **Control characters in page text.** A label made only of a control character produced an invalid description. Every text is normalized again where it enters a description or a label, not only in the snapshot.

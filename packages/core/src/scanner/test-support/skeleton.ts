@@ -12,10 +12,16 @@ export interface ToolOutline {
   extract: string;
 }
 
+/**
+ * Structure of each tool: step actions, paths and extract kinds. Placeholder
+ * names are masked (`{}`), because a field without a `name` attribute takes
+ * its input name from its label, so page text may rename a placeholder
+ * without changing the structure.
+ */
 export function outline(manifest: SpiritManifest): ToolOutline[] {
   return manifest.tools.map((tool) => ({
     steps: tool.steps.map((step) => step.action),
-    paths: tool.steps.flatMap((step) => ('path' in step ? [step.path] : [])),
+    paths: tool.steps.flatMap((step) => ('path' in step ? [step.path.replace(/\{[^}]*\}/g, '{}')] : [])),
     extract: tool.steps.map((step) => step.action).filter((action) => action.startsWith('extract')).join(',')
   }));
 }

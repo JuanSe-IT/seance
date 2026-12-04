@@ -9,7 +9,7 @@ import type { Target } from '../../manifest/target.js';
 import type { ScanWarning } from '../errors.js';
 import { FILLABLE_INPUT_TYPES } from '../observation.js';
 import type { Observation, ObservedField, ObservedSubmission, SubmissionStep } from '../observation.js';
-import { redactPath } from '../text.js';
+import { normalizeText, redactPath } from '../text.js';
 import { inferProperty } from './input-schema.js';
 import {
   baseOutputName,
@@ -40,7 +40,8 @@ function fail(code: ScanWarning['code'], message: string, path: string, probeId:
 }
 
 /** Page text for a description: dropped if it contains the Probe ID, capped otherwise. */
-function quoted(text: string, probeId: string): string {
+function quoted(raw: string, probeId: string): string {
+  const text = normalizeText(raw, 2000);
   if (text === '' || text.toLowerCase().includes(probeId.toLowerCase())) return '';
   const chars = Array.from(text);
   return `"${chars.length <= MAX_QUOTED ? text : `${chars.slice(0, MAX_QUOTED).join('')}...`}"`;
@@ -156,7 +157,7 @@ export function compileTool(formIndex: number, submission: ObservedSubmission, c
   const name = baseToolName([form.submitText, form.heading], form.method, formAddress.template);
   const mutating = guessMutating(name, form.method);
 
-  const labels = [...new Set(table.labels.filter((label) => label !== '' && !label.toLowerCase().includes(probeId.toLowerCase())))];
+  const labels = [...new Set(table.labels.map((label) => normalizeText(label)).filter((label) => label !== '' && !label.toLowerCase().includes(probeId.toLowerCase())))];
   if (labels.length === 0) return fail('NO_RESULT', 'the result table has no usable labels', at, probeId);
   const outputNames = new Set<string>();
   const mapped = labels.map((label) => {

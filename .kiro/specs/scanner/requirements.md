@@ -114,7 +114,7 @@ To learn what a form returns, the scanner submits it with synthetic values. This
 1. THE Scanner SHALL emit one tool for each form that has at least one supported field and a submit button, found on a page loaded with GET, and whose Submission reached a Result page with a content table.
 2. THE Scanner SHALL emit a form that leads through Confirmation pages as one tool whose steps click each confirmation button in order.
 3. THE Scanner SHALL NOT emit a tool for a form without fillable fields.
-4. WHEN two forms have the same signature (method, field names, submit text), THE Scanner SHALL emit one tool, preferring the form whose page address contains Probe values.
+4. WHEN two forms have the same signature (method, field names, submit text), THE Scanner SHALL keep only the first one found, which has the shortest crawl path from the Start URL, and SHALL record a Scan warning `DUPLICATE_FORM`.
 5. IF a form has a required field the Scanner cannot fill (checkbox, radio, file, password, color, image), THEN THE Scanner SHALL skip the tool and record a Scan warning `UNSUPPORTED_FIELD`.
 6. IF a Submission fails, or its Result page has no content table, THEN THE Scanner SHALL skip the tool and record a Scan warning `SUBMISSION_FAILED` or `NO_RESULT`.
 7. THE Scanner SHALL emit tools in the order their forms were discovered.

@@ -5,6 +5,7 @@
  * fields that reject digits and can be recognized later in page addresses.
  */
 
+import { patternProblem } from '../manifest/pattern-safety.js';
 import type { ObservedField } from './observation.js';
 
 export type ProbeValue = { ok: true; value: string } | { ok: false; reason: 'pattern' | 'bounds' };
@@ -36,8 +37,12 @@ export function dateMaskOf(field: Pick<ObservedField, 'label' | 'placeholder'>):
   return DATE_MASKS.find((entry) => text.includes(entry.mask)) ?? null;
 }
 
-/** Converts an HTML `pattern` attribute into an anchored Unicode regular expression, or null. */
+/**
+ * Converts an HTML `pattern` attribute into an anchored Unicode regular expression, or null when
+ * it does not compile or could take super-linear time to match (page patterns are untrusted).
+ */
 export function anchoredPattern(htmlPattern: string): RegExp | null {
+  if (htmlPattern.length > 200 || patternProblem(htmlPattern) !== null) return null;
   try {
     return new RegExp(`^(?:${htmlPattern})$`, 'u');
   } catch {
