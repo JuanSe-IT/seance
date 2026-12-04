@@ -20,8 +20,11 @@ describe('scalar property keywords', () => {
     ok(ScalarPropertySchema, { type: 'string', description: d, minLength: 1, maxLength: 5 });
     bad(ScalarPropertySchema, { type: 'string', description: d, minLength: -1 });
     bad(ScalarPropertySchema, { type: 'string', description: d, maxLength: 1.5 });
-    ok(ScalarPropertySchema, { type: 'string', description: d, pattern: '^[a-z]+$' });
-    bad(ScalarPropertySchema, { type: 'string', description: d, pattern: '[' });
+    ok(ScalarPropertySchema, { type: 'string', description: d, pattern: '^[a-z]+$', maxLength: 20 });
+    bad(ScalarPropertySchema, { type: 'string', description: d, pattern: '[', maxLength: 20 });
+    bad(ScalarPropertySchema, { type: 'string', description: d, pattern: '^[a-z]+$' });
+    bad(ScalarPropertySchema, { type: 'string', description: d, pattern: '^[a-z]+$', maxLength: 201 });
+    bad(ScalarPropertySchema, { type: 'string', description: d, pattern: '(a+)+$', maxLength: 20 });
     ok(ScalarPropertySchema, { type: 'string', description: d, format: 'email' });
     bad(ScalarPropertySchema, { type: 'string', description: d, format: 'ipv4' });
     ok(ScalarPropertySchema, { type: 'string', description: d, enum: ['A', 'B'] });

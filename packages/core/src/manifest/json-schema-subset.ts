@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import { LIMITS } from './limits.js';
+import { patternProblem } from './pattern-safety.js';
 import { propertyName, safeText } from './primitives.js';
 
 const description = safeText(LIMITS.maxDescriptionLength);
@@ -48,6 +49,16 @@ const StringProperty = z
     }
     if (value.enum && !distinct(value.enum)) {
       ctx.addIssue({ code: 'custom', message: 'enum values must be distinct', path: ['enum'] });
+    }
+    if (value.pattern !== undefined) {
+      // Bounded input plus no super-linear constructs keeps matching fast in the runtime.
+      if (value.maxLength === undefined || value.maxLength > LIMITS.maxPatternInputLength) {
+        ctx.addIssue({ code: 'custom', message: `a pattern needs a maxLength of at most ${LIMITS.maxPatternInputLength}`, path: ['maxLength'] });
+      }
+      const problem = patternProblem(value.pattern);
+      if (problem !== null) {
+        ctx.addIssue({ code: 'custom', message: `the pattern is not allowed (${problem}): it could take exponential time to match`, path: ['pattern'] });
+      }
     }
   });
 

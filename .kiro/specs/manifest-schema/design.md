@@ -123,7 +123,7 @@ Tool inputs and outputs are JSON Schema, but only a closed subset. Restricting t
 
 - `format` is one of `email`, `uri`, `date`, `date-time`.
 - Numeric keywords are safe integers, so serialization never has to format a float.
-- `pattern` is at most 200 characters and must compile as a Unicode regular expression.
+- `pattern` is at most 200 characters and must compile as a Unicode regular expression. A string property with a `pattern` must also declare `maxLength` (at most 200), and the pattern must not contain a repeated group whose body has a quantifier or an alternation (`(a+)+`, `(a|b)*`), a backreference, or more than two long-range quantifiers (`*`, `+`, `{n,}`, or `{n,m}` with m above 10). Nested quantifiers make a backtracking engine take exponential time, and k long-range quantifiers in a row take about n^k steps on failing input (three already reach millions of steps at 200 characters); the runtime matches patterns against caller input, so a slow pattern would block it. The check is static (`pattern-safety.ts`).
 - `enum` has 1 to 100 distinct values of the property's own type.
 - Bounds must be consistent (`minLength <= maxLength`, `minimum <= maximum`).
 
@@ -255,7 +255,7 @@ The hand-written example lives at `packages/core/examples/legacy-manifest.json` 
         "properties": {
           "documentNumber": { "type": "string", "description": "Unique document number.", "minLength": 1, "maxLength": 20, "pattern": "^[A-Za-z0-9-]+$" },
           "fullName": { "type": "string", "description": "Full name of the person.", "minLength": 2, "maxLength": 100, "pattern": "^[\\p{L} '’-]+$" },
-          "birthDate": { "type": "string", "description": "Birth date as dd/mm/yyyy.", "pattern": "^\\d{2}/\\d{2}/\\d{4}$" },
+          "birthDate": { "type": "string", "description": "Birth date as dd/mm/yyyy.", "maxLength": 10, "pattern": "^\\d{2}/\\d{2}/\\d{4}$" },
           "birthplace": { "type": "string", "description": "Birthplace code.", "enum": ["01", "02", "03", "04", "05", "06", "07"] },
           "status": { "type": "string", "description": "Initial status.", "enum": ["ACTIVE", "SUSPENDED", "ARCHIVED"] }
         },
@@ -389,7 +389,7 @@ The hand-written example lives at `packages/core/examples/legacy-manifest.json` 
 
 ## Known Limits
 - **Schema patterns are structural.** A pattern such as `^\d{2}/\d{2}/\d{4}$` accepts `31/02/2000`, which the legacy server rejects with an error page. The tool still fails safely (a navigation with status 400 fails the step), but the invalid input is not stopped before the browser. Calendar validity is application logic, outside the JSON Schema subset.
-- **Patterns come from the manifest.** A hostile or careless pattern can be slow to evaluate. v1 caps pattern length and requires it to compile, but it does not analyze patterns for catastrophic backtracking. A runtime must treat manifests as trusted configuration, not as user input, and the dashboard editor is the only place a person changes one.
+- **Pattern safety is static.** The check rejects the constructs known to cause exponential backtracking and bounds the input with `maxLength`; it is not a proof that every accepted pattern runs in linear time. With inputs capped at 200 characters and no repeated risky groups, the worst case stays small. A manifest is still trusted configuration, and the dashboard editor is the only place a person changes one.
 - **JSON Schema emitted from Zod does not carry the cross-field rules.** `spiritManifestJsonSchema()` describes structure only. The rules in "Cross-field Rules" are enforced by `validateManifest`.
 - **Flat inputs.** Nested objects and arrays as inputs are out of v1.
 

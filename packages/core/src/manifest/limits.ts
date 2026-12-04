@@ -14,6 +14,8 @@ export const LIMITS = {
   maxTextLength: 200,
   maxPathLength: 300,
   maxPatternLength: 200,
+  /** A string property with a `pattern` must declare a `maxLength` of at most this. */
+  maxPatternInputLength: 200,
   maxEnumValues: 100,
   maxProperties: 30,
   maxFieldsPerStep: 30,

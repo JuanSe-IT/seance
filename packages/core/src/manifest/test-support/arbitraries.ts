@@ -62,7 +62,7 @@ const stringCase: fc.Arbitrary<PropertyCase> = fc.oneof(
     value: fc.constantFrom(...values)
   })),
   fc.tuple(textArb(60), fc.constantFrom(...PATTERNS)).map(([description, { pattern, value }]) => ({
-    schema: { type: 'string', description, pattern },
+    schema: { type: 'string', description, pattern, maxLength: 20 },
     value
   })),
   fc
